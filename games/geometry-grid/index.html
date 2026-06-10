@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>幾何方格挑戰</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <section class="play-area" aria-label="幾何方格挑戰">
+        <header class="top-bar">
+          <div>
+            <h1>幾何方格挑戰</h1>
+            <p>看圖判斷面積、周長與座標。</p>
+          </div>
+          <div class="score-board" aria-live="polite">
+            <span>分數</span>
+            <strong id="score">0</strong>
+          </div>
+        </header>
+
+        <div class="stage">
+          <div class="grid-panel">
+            <svg id="grid" class="grid" viewBox="0 0 480 480" role="img" aria-label="方格座標圖"></svg>
+          </div>
+
+          <section class="question-panel" aria-label="答題區">
+            <div class="round-meta">
+              <span id="roundLabel">第 1 題</span>
+              <span id="topicLabel">面積</span>
+            </div>
+            <h2 id="questionText">題目載入中</h2>
+            <div id="choices" class="choices" role="list"></div>
+            <p id="feedback" class="feedback" aria-live="polite"></p>
+            <button id="nextButton" class="next-button" type="button">換一題</button>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>

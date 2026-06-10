@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>整數對戰</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <section class="battlefield" aria-labelledby="game-title">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">整數對戰</p>
+            <h1 id="game-title">整數對戰</h1>
+          </div>
+          <div class="round-meter" aria-label="回合進度">
+            <span id="round-label">1 / 10</span>
+            <div class="meter-track">
+              <div id="round-fill" class="meter-fill"></div>
+            </div>
+          </div>
+        </header>
+
+        <div class="arena" aria-live="polite">
+          <div class="fighter fighter-player">
+            <div class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 120 120" role="img">
+                <title>勇者騎士</title>
+                <path class="cape" d="M38 52c-20 16-18 43-8 57 13-10 27-11 42-4L66 57z"/>
+                <path class="body" d="M35 98h50l-7-43H42z"/>
+                <path class="helmet" d="M33 50c2-23 17-36 37-34 18 2 30 18 27 38l-18 4-27-1z"/>
+                <path class="visor" d="M53 43h36l-5 12H53z"/>
+                <path class="blade" d="M93 33l15-22 3 26-19 50-9-4z"/>
+                <path class="hilt" d="M78 78l18 8-4 10-19-8z"/>
+              </svg>
+            </div>
+            <div class="health">
+              <span>勇者</span>
+              <div class="health-track"><div id="player-health" class="health-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="question-zone">
+            <div id="feedback" class="feedback">準備開始</div>
+            <div id="question" class="question">0 + 0</div>
+            <div id="combo" class="combo">連擊 x0</div>
+          </div>
+
+          <div class="fighter fighter-rival">
+            <div class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 120 120" role="img">
+                <title>魔王法師</title>
+                <path class="robe" d="M29 108c6-37 13-58 31-70 21 12 30 35 33 70z"/>
+                <path class="hood" d="M27 50c7-24 25-39 45-36 16 3 27 18 25 38-14-8-29-11-45-9z"/>
+                <path class="face" d="M48 47h35l-7 21H52z"/>
+                <path class="spark" d="M95 15l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/>
+                <path class="staff" d="M30 23h8v80h-8z"/>
+                <circle class="orb" cx="34" cy="20" r="13"/>
+              </svg>
+            </div>
+            <div class="health">
+              <span>魔王</span>
+              <div class="health-track"><div id="rival-health" class="health-fill rival"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <section class="answer-grid" aria-label="答案選項">
+          <button class="answer-button" type="button" data-answer-index="0">0</button>
+          <button class="answer-button" type="button" data-answer-index="1">0</button>
+          <button class="answer-button" type="button" data-answer-index="2">0</button>
+          <button class="answer-button" type="button" data-answer-index="3">0</button>
+        </section>
+      </section>
+
+      <aside class="control-panel" aria-label="遊戲設定與成績">
+        <div class="score-strip">
+          <div>
+            <span class="stat-label">分數</span>
+            <strong id="score">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">連續答對</span>
+            <strong id="streak">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">正確率</span>
+            <strong id="accuracy">0%</strong>
+          </div>
+        </div>
+
+        <fieldset class="setting-group">
+          <legend>難度</legend>
+          <div class="segmented" role="radiogroup" aria-label="難度">
+            <label><input type="radio" name="level" value="easy" checked><span>簡單</span></label>
+            <label><input type="radio" name="level" value="normal"><span>普通</span></label>
+            <label><input type="radio" name="level" value="boss"><span>魔王</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="setting-group">
+          <legend>運算</legend>
+          <label class="toggle"><input type="checkbox" value="add" checked><span>+</span></label>
+          <label class="toggle"><input type="checkbox" value="subtract" checked><span>-</span></label>
+          <label class="toggle"><input type="checkbox" value="multiply"><span>×</span></label>
+        </fieldset>
+
+        <div class="setting-group">
+          <label for="round-count">回合數 <strong id="round-count-value">10</strong></label>
+          <input id="round-count" type="range" min="5" max="20" step="5" value="10">
+        </div>
+
+        <div class="action-row">
+          <button id="new-game" class="icon-button primary" type="button" aria-label="新遊戲" title="新遊戲">
+            <span aria-hidden="true">↻</span>
+          </button>
+          <button id="pause" class="icon-button" type="button" aria-label="暫停" title="暫停">
+            <span aria-hidden="true">Ⅱ</span>
+          </button>
+        </div>
+
+        <section class="log-panel" aria-label="回合紀錄">
+          <h2>對戰紀錄</h2>
+          <ol id="battle-log"></ol>
+        </section>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>

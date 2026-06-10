@@ -1,0 +1,52 @@
+# 作業系統與編輯器檔案
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 本機環境與祕密資料
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# 記錄檔與暫存檔
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Node 與前端輸出
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+.vite/
+coverage/
+
+# Python 暫存與虛擬環境
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Firebase 與部署的本機狀態
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# 測試產物
+playwright-report/
+test-results/

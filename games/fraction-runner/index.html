@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>分數跑者</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <section class="top-bar" aria-label="遊戲狀態">
+        <div>
+          <p class="eyebrow">分數跑者</p>
+          <h1>跑到正確答案線</h1>
+        </div>
+        <div class="score-board">
+          <div>
+            <span>分數</span>
+            <strong id="score">0</strong>
+          </div>
+          <div>
+            <span>連勝</span>
+            <strong id="streak">0</strong>
+          </div>
+          <div>
+            <span>時間</span>
+            <strong id="timeLeft">60</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="control-strip" aria-label="練習設定">
+        <label>
+          題型
+          <select id="modeSelect">
+            <option value="mixed">綜合練習</option>
+            <option value="compare">分數比較</option>
+            <option value="simplify">約分</option>
+            <option value="sameDenominator">同分母加減</option>
+            <option value="differentDenominator">異分母加減</option>
+          </select>
+        </label>
+        <button id="startButton" type="button">開始</button>
+        <button id="resetButton" type="button">重來</button>
+      </section>
+
+      <section class="runner-panel" aria-live="polite">
+        <div class="track">
+          <div class="lane-mark"></div>
+          <div class="runner" id="runner" aria-hidden="true">
+            <span class="runner-head"></span>
+            <span class="runner-body"></span>
+            <span class="runner-leg left"></span>
+            <span class="runner-leg right"></span>
+          </div>
+          <div class="finish-line"></div>
+        </div>
+        <div class="question-card">
+          <p id="questionType">選擇題型後按開始</p>
+          <h2 id="questionText">準備好了嗎？</h2>
+        </div>
+      </section>
+
+      <section class="answers" id="answers" aria-label="答案選項"></section>
+
+      <section class="feedback-panel" aria-label="作答回饋">
+        <p id="feedback">選對答案，跑者就會往終點前進。</p>
+        <p id="explanation"></p>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>
