@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>數學遊戲入口</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #5f6b7a;
+      --line: #d9e0ea;
+      --paper: #ffffff;
+      --page: #f5f7fb;
+      --integer: #1f7a6d;
+      --fraction: #b45309;
+      --geometry: #4f46e5;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(135deg, rgba(31, 122, 109, 0.10), transparent 34%),
+        linear-gradient(315deg, rgba(79, 70, 229, 0.10), transparent 38%),
+        var(--page);
+    }
+
+    main {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 40px 0;
+    }
+
+    header {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .summary {
+      margin: 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.7;
+    }
+
+    .game-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .game-link {
+      display: grid;
+      min-height: 245px;
+      grid-template-rows: auto 1fr auto;
+      gap: 18px;
+      padding: 24px;
+      color: inherit;
+      text-decoration: none;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 18px 42px rgba(23, 32, 51, 0.08);
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .game-link:hover,
+    .game-link:focus-visible {
+      transform: translateY(-3px);
+      border-color: currentColor;
+      box-shadow: 0 24px 52px rgba(23, 32, 51, 0.12);
+      outline: none;
+    }
+
+    .game-link:focus-visible {
+      outline: 3px solid rgba(79, 70, 229, 0.28);
+      outline-offset: 3px;
+    }
+
+    .marker {
+      display: inline-grid;
+      width: 52px;
+      height: 52px;
+      place-items: center;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .integer {
+      color: var(--integer);
+    }
+
+    .integer .marker {
+      background: var(--integer);
+    }
+
+    .fraction {
+      color: var(--fraction);
+    }
+
+    .fraction .marker {
+      background: var(--fraction);
+    }
+
+    .geometry {
+      color: var(--geometry);
+    }
+
+    .geometry .marker {
+      background: var(--geometry);
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      color: var(--ink);
+      font-size: 1.45rem;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .description {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .action {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: currentColor;
+      font-weight: 700;
+    }
+
+    .arrow {
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    @media (max-width: 820px) {
+      main {
+        padding: 28px 0;
+      }
+
+      .game-list {
+        grid-template-columns: 1fr;
+      }
+
+      .game-link {
+        min-height: 190px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>數學遊戲入口</h1>
+      <p class="summary">請選擇要進入的遊戲。適合老師投影操作，也適合學生在平板或電腦上直接點選。</p>
+    </header>
+
+    <ul class="game-list" aria-label="遊戲清單">
+      <li>
+        <a class="game-link integer" href="./games/integer-battle/">
+          <span class="marker" aria-hidden="true">整</span>
+          <div>
+            <h2>整數對戰</h2>
+            <p class="description">練習正負整數加、減、乘，累積連擊擊退魔王。</p>
+          </div>
+          <span class="action">進入遊戲 <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </li>
+
+      <li>
+        <a class="game-link fraction" href="./games/fraction-runner/">
+          <span class="marker" aria-hidden="true">分</span>
+          <div>
+            <h2>分數跑者</h2>
+            <p class="description">練習分數比較、約分、同分母與異分母加減。</p>
+          </div>
+          <span class="action">進入遊戲 <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </li>
+
+      <li>
+        <a class="game-link geometry" href="./games/geometry-grid/">
+          <span class="marker" aria-hidden="true">圖</span>
+          <div>
+            <h2>幾何方格挑戰</h2>
+            <p class="description">觀察座標方格上的長方形，練習面積、周長與座標判讀。</p>
+          </div>
+          <span class="action">進入遊戲 <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>
