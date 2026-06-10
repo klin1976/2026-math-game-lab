@@ -51,6 +51,12 @@ GitHub repository：
 https://github.com/klin1976/2026-math-game-lab
 ```
 
+線上發布頁：
+
+```text
+https://klin1976.github.io/2026-math-game-lab/
+```
+
 目前遊戲資料夾：
 
 ```text

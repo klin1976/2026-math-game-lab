@@ -17,7 +17,7 @@
 - Obsidian 專案儀表板路徑：`2026Codex/2026mathgame/PROJECT_COCKPIT.md`。
 - GitHub repository 已指定：`https://github.com/klin1976/2026-math-game-lab`。
 - 初始 commit 已建立並推送到 GitHub `origin/main`。
-- 尚未設定部署目標。
+- GitHub Pages 已透過 Actions 發布：`https://klin1976.github.io/2026-math-game-lab/`。
 - 尚未決定是否使用 Firebase。
 - 目前沒有後端程式或資料庫結構。
 
