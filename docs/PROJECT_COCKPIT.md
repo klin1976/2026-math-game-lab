@@ -16,7 +16,7 @@
 - `games/geometry-grid/` 第一個可玩靜態版本已建立，子代理 Hume 已完成。
 - Obsidian 專案儀表板路徑：`2026Codex/2026mathgame/PROJECT_COCKPIT.md`。
 - GitHub repository 已指定：`https://github.com/klin1976/2026-math-game-lab`。
-- 本機 Git `origin` 已設定為 GitHub repository；尚未 commit 或 push。
+- 初始 commit 已建立並推送到 GitHub `origin/main`。
 - 尚未設定部署目標。
 - 尚未決定是否使用 Firebase。
 - 目前沒有後端程式或資料庫結構。
