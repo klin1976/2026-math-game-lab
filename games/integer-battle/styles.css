@@ -31,7 +31,7 @@ body {
   position: fixed;
   z-index: 20;
   top: 14px;
-  left: 14px;
+  right: 14px;
   display: inline-flex;
   align-items: center;
   min-height: 38px;
@@ -473,7 +473,7 @@ input[type="range"] {
 
   .home-link {
     top: 8px;
-    left: 8px;
+    right: 8px;
     min-height: 34px;
     padding: 6px 9px;
     font-size: 0.8rem;
