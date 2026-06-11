@@ -1,35 +1,42 @@
-# 2026 數學遊戲專案儀表板
+---
+project: 2026mathgame
+type: project-cockpit
+created: 2026-06-10
+status: active
+repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
+github: https://github.com/klin1976/2026-math-game-lab
+pages: https://klin1976.github.io/2026-math-game-lab/
+branch: main
+updated: 2026-06-11
+---
 
-日期：2026-06-10
+# 2026 數學遊戲專案儀表板
 
 ## 目的
 
-這是數學學習遊戲集合的主專案儀表板。`main` 保存共享規則、協作紀錄與所有已可玩的遊戲；新功能使用短期分支開發，完成後合併回 `main`。
+這是 2026 數學遊戲主專案。`main` 保留共享規則、文件、協作紀錄，以及所有已可玩的遊戲；新功能使用短期分支開發，完成後合併回 `main`。
 
 ## 目前狀態
 
-- 專案資料夾已初始化。
-- 基礎文件已建立。
-- 分支策略已調整為：`main` 收斂所有可玩遊戲，短期 `feature/` 或 `experiment/` 分支負責開發。
-- 「整數對戰」第一個可玩靜態版本已建立。
-- `games/fraction-runner/` 第一個可玩靜態版本已建立，子代理 Socrates 已完成。
-- `games/geometry-grid/` 第一個可玩靜態版本已建立，子代理 Hume 已完成。
-- Obsidian 專案儀表板路徑：`2026Codex/2026mathgame/PROJECT_COCKPIT.md`。
-- GitHub repository 已指定：`https://github.com/klin1976/2026-math-game-lab`。
-- 初始 commit 已建立並推送到 GitHub `origin/main`。
-- GitHub Pages 已透過 Actions 發布：`https://klin1976.github.io/2026-math-game-lab/`。
-- 尚未決定是否使用 Firebase。
-- 目前沒有後端程式或資料庫結構。
+- 本機專案位置：`<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame`
+- 路徑說明：磁碟機代號依開啟此專案的電腦與 Google Drive 掛載狀態為準，不固定為 `G:` 或 `I:`。
+- Git 目前分支：`main`
+- GitHub repository：`https://github.com/klin1976/2026-math-game-lab`
+- GitHub Pages：`https://klin1976.github.io/2026-math-game-lab/`
+- GitHub Pages 已透過 Actions workflow 發布成功
+- 已建立三個第一版可玩靜態遊戲：`整數對戰`、`分數跑者`、`幾何方格挑戰`
+- 專案文件、前端使用者介面文字、測試描述與 `.gitignore` 註解皆以正體中文撰寫
+- 目前沒有後端程式或資料庫結構
+- 是否使用 Firebase 尚未決定
 
 ## 專案規則
 
-- 保護學生隱私。
-- 不在倉庫中儲存學生真實姓名或任何祕密資料。
+- 不把學生真實姓名、聯絡資料、密碼、API 金鑰或權杖放進倉庫。
 - 課堂資料使用班級代碼、組別或座號。
-- 每個遊戲資料夾專注於一個遊戲。
+- 每個遊戲資料夾專注一個遊戲。
 - `main` 維持為穩定的專案中心。
 
-## 分支地圖
+## 分支策略
 
 ```text
 main                                  共享專案中心與所有可玩遊戲
@@ -37,50 +44,48 @@ feature/<game-name>-<feature>          短期功能開發
 experiment/<short-name>                暫時原型
 ```
 
-## 待決事項
+不長期維護 `game/<game-name>` 分支；若某遊戲未來要獨立成產品，再另行拆分 repository。
 
-- 第一個遊戲的目標年級與正式中文名稱。
-- 偏好的技術堆疊。
-- 是否啟用 GitHub Pages。
-- 是否需要 Firebase 或其他後端。
-- 若要將專案儀表板同步到其他 Obsidian 資料庫，需確認最終路徑。
+## 發布設定
 
-## 遊戲想法
+- Workflow：`發布 GitHub Pages`
+- Workflow 檔案：`.github/workflows/deploy-pages.yml`
+- 觸發：push 到 `main`，或手動 `workflow_dispatch`
+- Pages build type：`workflow`
+- 發布根目錄：專案根目錄 `.`
 
-- 整數對戰：練習正負整數運算。
-- 分數跑者：比較、約分與加減分數。
-- 幾何方格：練習面積、周長、角度與座標。
-- 機率卡牌：練習實驗機率與期望值。
-- 代數解鎖：練習一元一次與二步驟方程式。
+## 遊戲網址
 
-## 下一個教學步驟
+- 入口頁：`https://klin1976.github.io/2026-math-game-lab/`
+- 整數對戰：`https://klin1976.github.io/2026-math-game-lab/games/integer-battle/`
+- 分數跑者：`https://klin1976.github.io/2026-math-game-lab/games/fraction-runner/`
+- 幾何方格挑戰：`https://klin1976.github.io/2026-math-game-lab/games/geometry-grid/`
 
-針對三個遊戲細化：
+## 本次驗證
 
-- 目標年級範圍
-- 學習目標
-- 勝利條件
-- 答案檢查方式
-- 教師設定項目
+```powershell
+node --test games/integer-battle/tests/integerBattleCore.test.mjs games/fraction-runner/tests/fractionCore.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs
+```
 
-## 整數對戰筆記
+結果：17 項測試全部通過。
 
-- 主題：正負整數運算。
-- 第一版循環：從四個選項中選出正確答案。
-- 設定：難度、啟用的運算類型與回合數。
-- 驗證：核心邏輯測試已通過。
-- 瀏覽器冒煙測試尚未完成，因為內建瀏覽器控制程序無法在本機 Windows 沙盒中啟動。
+發布後 URL 檢查：入口頁與三個遊戲頁皆回應 HTTP 200。
 
-## 分數跑者筆記
+2026-06-10 收工檢查：Git 工作區乾淨，`main` 與 `origin/main` 無本機差異；本次未新增程式碼變更，未重新執行測試。
 
-- 主題：分數比較、約分、同分母與異分母加減。
-- 狀態：第一個可玩靜態版本已建立。
-- 文字要求：使用者介面、README 與測試描述皆使用正體中文。
-- 驗證：核心邏輯測試 6 項通過。
+## 最近紀錄
 
-## 幾何方格筆記
+- 2026-06-11：將專案儀表板路徑改為動態磁碟機代號寫法，避免固定在單一電腦的 `G:` 或 `I:` 掛載位置。
+- 2026-06-10：完成開工與收工同步；確認目前分支為 `main`、工作區乾淨。
+- 2026-06-10：GitHub Pages 已發布成功，入口頁與三個遊戲網址已記錄。
 
-- 主題：方格圖上的面積、周長、座標或角度練習。
-- 狀態：第一個可玩靜態版本已建立。
-- 文字要求：使用者介面、README 與測試描述皆使用正體中文。
-- 驗證：核心邏輯測試 6 項通過。
+## 未解事項
+
+- 內建瀏覽器自動化仍受本機 Windows 沙盒限制，尚未完成視覺冒煙測試。
+- 尚未決定是否加入 Firebase、教師模式或成績記錄。
+
+## 下次開工建議
+
+1. 用瀏覽器手動點開三個遊戲頁，確認視覺與互動體驗。
+2. 規劃第一個短期功能分支，例如 `feature/fraction-runner-levels`。
+3. 視課堂需求決定是否加入教師模式或成績記錄。
