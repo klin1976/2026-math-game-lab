@@ -26,6 +26,32 @@ body {
   background: linear-gradient(135deg, #f7f4ec 0%, #e7f3ef 58%, #f1ead9 100%);
 }
 
+.home-link {
+  position: fixed;
+  z-index: 20;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.76);
+  border-radius: 8px;
+  background: rgba(32, 48, 64, 0.9);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(32, 48, 64, 0.18);
+}
+
+.home-link:hover,
+.home-link:focus-visible {
+  background: var(--shape);
+  outline: 3px solid rgba(216, 79, 42, 0.32);
+  outline-offset: 2px;
+}
+
 button {
   font: inherit;
 }
@@ -232,6 +258,14 @@ h2 {
 }
 
 @media (max-width: 520px) {
+  .home-link {
+    top: 8px;
+    left: 8px;
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 0.8rem;
+  }
+
   .top-bar {
     flex-direction: column;
   }

@@ -27,6 +27,31 @@ body {
   font-family: "Segoe UI", "Noto Sans TC", system-ui, sans-serif;
 }
 
+.home-link {
+  position: fixed;
+  z-index: 20;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 2px solid rgba(247, 244, 236, 0.78);
+  background: rgba(31, 36, 48, 0.88);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 900;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 rgba(31, 36, 48, 0.18);
+}
+
+.home-link:hover,
+.home-link:focus-visible {
+  background: var(--teal);
+  outline: 3px solid rgba(229, 163, 43, 0.42);
+  outline-offset: 2px;
+}
+
 button,
 input {
   font: inherit;
@@ -444,6 +469,14 @@ input[type="range"] {
   .game-shell {
     width: calc(100vw - 12px);
     margin: 6px auto;
+  }
+
+  .home-link {
+    top: 8px;
+    left: 8px;
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 0.8rem;
   }
 
   .topbar {
