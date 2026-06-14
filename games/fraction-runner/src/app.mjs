@@ -1,9 +1,13 @@
-import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
+﻿import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
+import { createRecord, loadRecords, recordsToCsv, saveRecord } from "./localRecords.mjs";
 
 const scoreEl = document.querySelector("#score");
 const streakEl = document.querySelector("#streak");
 const timeLeftEl = document.querySelector("#timeLeft");
+const classCodeInput = document.querySelector("#classCodeInput");
+const seatNumberInput = document.querySelector("#seatNumberInput");
 const modeSelect = document.querySelector("#modeSelect");
+const roundSecondsSelect = document.querySelector("#roundSecondsSelect");
 const startButton = document.querySelector("#startButton");
 const resetButton = document.querySelector("#resetButton");
 const runner = document.querySelector("#runner");
@@ -12,17 +16,22 @@ const questionText = document.querySelector("#questionText");
 const answersEl = document.querySelector("#answers");
 const feedbackEl = document.querySelector("#feedback");
 const explanationEl = document.querySelector("#explanation");
+const recordsList = document.querySelector("#recordsList");
+const recordsStatus = document.querySelector("#recordsStatus");
+const exportRecordsButton = document.querySelector("#exportRecordsButton");
 
-const ROUND_SECONDS = 60;
+const DEFAULT_ROUND_SECONDS = 60;
 const MAX_PROGRESS = 9;
 
 let score = 0;
 let streak = 0;
+let bestStreak = 0;
 let progress = 0;
-let timeLeft = ROUND_SECONDS;
+let timeLeft = DEFAULT_ROUND_SECONDS;
 let timerId = null;
 let currentQuestion = null;
 let playing = false;
+let roundSaved = false;
 
 function updateStats() {
   scoreEl.textContent = score;
@@ -48,12 +57,15 @@ function stopTimer() {
 }
 
 function endRound() {
+  if (!playing && roundSaved) return;
+
   playing = false;
+  updateRunnerMotion();
   stopTimer();
-  startButton.disabled = false;
-  modeSelect.disabled = false;
+  setSettingsDisabled(false);
+  saveRoundRecord();
   questionType.textContent = "本回合結束";
-  questionText.textContent = `你得到 ${score} 分，最高連勝 ${streak} 題。`;
+  questionText.textContent = `你得到 ${score} 分，最高連勝 ${bestStreak} 題。`;
   clearAnswers();
   setFeedback("按開始可以再跑一回合。", "換一種題型練習，看看能不能更快抵達終點。");
 }
@@ -91,6 +103,7 @@ function handleAnswer(button) {
   if (correct) {
     score += 10 + streak * 2;
     streak += 1;
+    bestStreak = Math.max(bestStreak, streak);
     progress += 1;
     button.classList.add("correct");
     setFeedback("答對了，往前衝！", currentQuestion.explanation);
@@ -117,12 +130,14 @@ function resetGame() {
   stopTimer();
   score = 0;
   streak = 0;
+  bestStreak = 0;
   progress = 0;
-  timeLeft = ROUND_SECONDS;
+  timeLeft = getSelectedRoundSeconds();
   currentQuestion = null;
   playing = false;
-  startButton.disabled = false;
-  modeSelect.disabled = false;
+  roundSaved = false;
+  updateRunnerMotion();
+  setSettingsDisabled(false);
   questionType.textContent = "選擇題型後按開始";
   questionText.textContent = "準備好了嗎？";
   clearAnswers();
@@ -131,13 +146,26 @@ function resetGame() {
 }
 
 function startGame() {
+  const classCode = classCodeInput.value.trim();
+  const seatNumber = seatNumberInput.value.trim();
+
+  if (!classCode || !seatNumber) {
+    setFeedback("請先輸入班級代碼與座號。", "第一版只記錄班級代碼與座號，不記錄姓名。");
+    (classCode ? seatNumberInput : classCodeInput).focus();
+    return;
+  }
+
+  classCodeInput.value = classCode;
+  seatNumberInput.value = seatNumber;
   score = 0;
   streak = 0;
+  bestStreak = 0;
   progress = 0;
-  timeLeft = ROUND_SECONDS;
+  timeLeft = getSelectedRoundSeconds();
   playing = true;
-  startButton.disabled = true;
-  modeSelect.disabled = true;
+  roundSaved = false;
+  updateRunnerMotion();
+  setSettingsDisabled(true);
   setFeedback("比賽開始，選出正確答案！");
   updateStats();
   renderQuestion();
@@ -152,6 +180,115 @@ function startGame() {
   }, 1000);
 }
 
+function updateRunnerMotion() {
+  runner.classList.toggle("is-running", playing);
+}
+
+function setSettingsDisabled(disabled) {
+  startButton.disabled = disabled;
+  classCodeInput.disabled = disabled;
+  seatNumberInput.disabled = disabled;
+  modeSelect.disabled = disabled;
+  roundSecondsSelect.disabled = disabled;
+}
+
+function getSelectedRoundSeconds() {
+  const seconds = Number(roundSecondsSelect.value);
+  return [30, 60, 90].includes(seconds) ? seconds : DEFAULT_ROUND_SECONDS;
+}
+
+function saveRoundRecord() {
+  if (roundSaved) return;
+
+  const record = createRecord({
+    classCode: classCodeInput.value,
+    seatNumber: seatNumberInput.value,
+    mode: modeSelect.value,
+    roundSeconds: getSelectedRoundSeconds(),
+    score,
+    bestStreak,
+  });
+
+  if (!record) return;
+
+  try {
+    saveRecord(record);
+    roundSaved = true;
+    renderRecords();
+  } catch {
+    recordsStatus.textContent = "本機瀏覽器暫時無法儲存紀錄。";
+  }
+}
+
+function renderRecords() {
+  const records = loadRecords();
+  recordsList.replaceChildren();
+  exportRecordsButton.disabled = records.length === 0;
+
+  if (records.length === 0) {
+    recordsStatus.textContent = "完成一回合後會在這裡留下紀錄。";
+    return;
+  }
+
+  recordsStatus.textContent = `已保留最近 ${records.length} 筆紀錄。`;
+  const fragment = document.createDocumentFragment();
+
+  for (const record of records) {
+    const item = document.createElement("li");
+    const identity = document.createElement("strong");
+    const summary = document.createElement("span");
+    const finishedAt = document.createElement("time");
+
+    identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
+    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分，最高連勝 ${record.bestStreak}`;
+    finishedAt.dateTime = record.finishedAt;
+    finishedAt.textContent = formatDateTime(record.finishedAt);
+
+    item.append(identity, summary, finishedAt);
+    fragment.append(item);
+  }
+
+  recordsList.append(fragment);
+}
+
+function exportRecords() {
+  const records = loadRecords();
+  if (records.length === 0) return;
+
+  const csv = recordsToCsv(records);
+  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `分數跑者成績-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function getModeLabel(mode) {
+  return [...modeSelect.options].find((option) => option.value === mode)?.textContent ?? mode;
+}
+
+function formatDateTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("zh-Hant-TW", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
 startButton.addEventListener("click", startGame);
 resetButton.addEventListener("click", resetGame);
+roundSecondsSelect.addEventListener("change", () => {
+  if (!playing) {
+    timeLeft = getSelectedRoundSeconds();
+    updateStats();
+  }
+});
+exportRecordsButton.addEventListener("click", exportRecords);
+
+renderRecords();
 resetGame();

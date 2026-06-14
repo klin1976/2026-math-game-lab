@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
@@ -32,6 +32,14 @@
 
       <section class="control-strip" aria-label="練習設定">
         <label>
+          班級代碼
+          <input id="classCodeInput" type="text" inputmode="latin" autocomplete="off" maxlength="16" placeholder="例：701" />
+        </label>
+        <label>
+          座號
+          <input id="seatNumberInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="例：12" />
+        </label>
+        <label>
           題型
           <select id="modeSelect">
             <option value="mixed">綜合練習</option>
@@ -39,6 +47,14 @@
             <option value="simplify">約分</option>
             <option value="sameDenominator">同分母加減</option>
             <option value="differentDenominator">異分母加減</option>
+          </select>
+        </label>
+        <label>
+          回合時間
+          <select id="roundSecondsSelect">
+            <option value="30">30 秒</option>
+            <option value="60" selected>60 秒</option>
+            <option value="90">90 秒</option>
           </select>
         </label>
         <button id="startButton" type="button">開始</button>
@@ -67,6 +83,18 @@
       <section class="feedback-panel" aria-label="作答回饋">
         <p id="feedback">選對答案，跑者就會往終點前進。</p>
         <p id="explanation"></p>
+      </section>
+
+      <section class="records-panel" aria-label="本機成績記錄">
+        <div class="records-heading">
+          <div>
+            <p class="eyebrow">本機紀錄</p>
+            <h2>最近成績</h2>
+          </div>
+          <button id="exportRecordsButton" type="button" class="secondary">匯出 CSV</button>
+        </div>
+        <p id="recordsStatus" class="records-status">完成一回合後會在這裡留下紀錄。</p>
+        <ol id="recordsList" class="records-list"></ol>
       </section>
     </main>
 

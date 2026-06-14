@@ -1,4 +1,4 @@
----
+﻿---
 project: 2026mathgame
 type: project-cockpit
 created: 2026-06-10
@@ -7,7 +7,7 @@ repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
 github: https://github.com/klin1976/2026-math-game-lab
 pages: https://klin1976.github.io/2026-math-game-lab/
 branch: main
-updated: 2026-06-11
+updated: 2026-06-14
 ---
 
 # 2026 數學遊戲專案儀表板
@@ -19,13 +19,14 @@ updated: 2026-06-11
 ## 目前狀態
 
 - 本機專案位置：`<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame`
-- 路徑說明：磁碟機代號依開啟此專案的電腦與 Google Drive 掛載狀態為準，不固定為 `G:` 或 `I:`。
+- 路徑說明：磁碟機代號依開啟此專案的電腦與 Google Drive 掛載狀態為準，不固定為 `G:`、`I:` 或 `J:`。
 - Git 目前分支：`main`
 - GitHub repository：`https://github.com/klin1976/2026-math-game-lab`
 - GitHub Pages：`https://klin1976.github.io/2026-math-game-lab/`
 - GitHub Pages 已透過 Actions workflow 發布成功
 - 已建立三個第一版可玩靜態遊戲：`整數對戰`、`分數跑者`、`幾何方格挑戰`
-- 專案文件、前端使用者介面文字、測試描述與 `.gitignore` 註解皆以正體中文撰寫
+- `分數跑者` 已加入第一版教師設定與本機成績記錄：班級代碼、座號、題型、回合時間、最近 20 筆 localStorage 紀錄與 CSV 匯出。
+- `分數跑者` 跑者角色已加入待機與進行中動畫，答對時仍會往終點前進。
 - 目前沒有後端程式或資料庫結構
 - 是否使用 Firebase 尚未決定
 
@@ -64,28 +65,28 @@ experiment/<short-name>                暫時原型
 ## 本次驗證
 
 ```powershell
-node --test games/integer-battle/tests/integerBattleCore.test.mjs games/fraction-runner/tests/fractionCore.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs
+node --test games/integer-battle/tests/integerBattleCore.test.mjs games/fraction-runner/tests/fractionCore.test.mjs games/fraction-runner/tests/localRecords.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs
 ```
 
-結果：17 項測試全部通過。
+結果：22 項測試全部通過。
 
-發布後 URL 檢查：入口頁與三個遊戲頁皆回應 HTTP 200。
-
-2026-06-10 收工檢查：Git 工作區乾淨，`main` 與 `origin/main` 無本機差異；本次未新增程式碼變更，未重新執行測試。
+2026-06-14 本機檢查：`http://127.0.0.1:4173/games/fraction-runner/` 回應 HTTP 200。先前 headless Chrome 已可產生桌機與手機截圖，但 Codex 影像檢視工具無法讀取 `C:\tmp` 截圖，因此仍建議人工看一次發布後頁面。
 
 ## 最近紀錄
 
-- 2026-06-11：將專案儀表板路徑改為動態磁碟機代號寫法，避免固定在單一電腦的 `G:` 或 `I:` 掛載位置。
-- 2026-06-10：完成開工與收工同步；確認目前分支為 `main`、工作區乾淨。
+- 2026-06-14：`分數跑者` 新增教師設定、本機成績記錄與 CSV 匯出；資料只使用班級代碼與座號，不記錄姓名。
+- 2026-06-14：`分數跑者` 跑者角色加入待機與跑步動畫，修正角色看起來不會動的問題。
+- 2026-06-14：完整測試 22 項全部通過，準備提交並推送到 GitHub。
+- 2026-06-11：將專案儀表板路徑改為動態磁碟機代號寫法，避免固定在單一電腦的掛載位置。
 - 2026-06-10：GitHub Pages 已發布成功，入口頁與三個遊戲網址已記錄。
 
 ## 未解事項
 
-- 內建瀏覽器自動化仍受本機 Windows 沙盒限制，尚未完成視覺冒煙測試。
-- 尚未決定是否加入 Firebase、教師模式或成績記錄。
+- Firebase、教師端集中管理與跨裝置同步尚未導入。
+- 發布到 GitHub Pages 後，建議再手動開啟 `分數跑者` 確認互動、CSV 匯出與動畫效果。
 
 ## 下次開工建議
 
-1. 用瀏覽器手動點開三個遊戲頁，確認視覺與互動體驗。
-2. 規劃第一個短期功能分支，例如 `feature/fraction-runner-levels`。
-3. 視課堂需求決定是否加入教師模式或成績記錄。
+1. 查看 GitHub Pages 發布後的 `分數跑者`，確認教師設定、本機紀錄、CSV 匯出與跑者動畫。
+2. 評估是否把本機成績記錄模式複製到 `整數對戰` 或 `幾何方格挑戰`。
+3. 再決定是否規劃 Firebase / Firestore 作為跨裝置同步的第二階段。

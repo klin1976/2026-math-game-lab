@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: light;
   --ink: #14213d;
   --muted: #5f6b7a;
@@ -53,6 +53,7 @@ body {
 }
 
 button,
+input,
 select {
   font: inherit;
 }
@@ -66,7 +67,8 @@ select {
 .top-bar,
 .control-strip,
 .runner-panel,
-.feedback-panel {
+.feedback-panel,
+.records-panel {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
@@ -137,13 +139,19 @@ h1 {
   font-size: 0.9rem;
 }
 
+input,
 select {
-  min-width: min(280px, calc(100vw - 64px));
+  min-width: min(230px, calc(100vw - 64px));
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px 12px;
   color: var(--ink);
   background: white;
+}
+
+#seatNumberInput,
+#roundSecondsSelect {
+  min-width: min(140px, calc(100vw - 64px));
 }
 
 button {
@@ -162,7 +170,9 @@ button.secondary,
   background: #edf2f7;
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -215,6 +225,7 @@ button:disabled {
   border-radius: 50%;
   background: var(--yellow);
   border: 3px solid var(--ink);
+  animation: runner-idle 1400ms ease-in-out infinite;
 }
 
 .runner-body {
@@ -225,6 +236,7 @@ button:disabled {
   border-radius: 7px;
   background: var(--blue);
   border: 3px solid var(--ink);
+  animation: runner-idle 1400ms ease-in-out infinite;
 }
 
 .runner-leg {
@@ -233,6 +245,7 @@ button:disabled {
   height: 7px;
   border-radius: 99px;
   background: var(--ink);
+  transform-origin: 4px 50%;
 }
 
 .runner-leg.left {
@@ -243,6 +256,59 @@ button:disabled {
 .runner-leg.right {
   right: 1px;
   transform: rotate(26deg);
+}
+
+.runner.is-running .runner-head,
+.runner.is-running .runner-body {
+  animation: runner-bounce 360ms ease-in-out infinite;
+}
+
+.runner.is-running .runner-leg.left {
+  animation: runner-left-leg 360ms ease-in-out infinite;
+}
+
+.runner.is-running .runner-leg.right {
+  animation: runner-right-leg 360ms ease-in-out infinite;
+}
+
+@keyframes runner-idle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes runner-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes runner-left-leg {
+  0%, 100% {
+    transform: rotate(-36deg) translateX(0);
+  }
+
+  50% {
+    transform: rotate(28deg) translateX(4px);
+  }
+}
+
+@keyframes runner-right-leg {
+  0%, 100% {
+    transform: rotate(32deg) translateX(0);
+  }
+
+  50% {
+    transform: rotate(-30deg) translateX(-4px);
+  }
 }
 
 .finish-line {
@@ -269,10 +335,15 @@ button:disabled {
   font-weight: 700;
 }
 
-.question-card h2 {
+.question-card h2,
+.records-heading h2 {
   margin: 0;
   font-size: clamp(1.55rem, 4vw, 2.6rem);
   line-height: 1.2;
+}
+
+.records-heading h2 {
+  font-size: 1.45rem;
 }
 
 .answers {
@@ -307,12 +378,14 @@ button:disabled {
   background: #fff0f0;
 }
 
-.feedback-panel {
+.feedback-panel,
+.records-panel {
   margin-top: 16px;
   padding: 16px 18px;
 }
 
-.feedback-panel p {
+.feedback-panel p,
+.records-status {
   margin: 0;
   color: var(--muted);
 }
@@ -326,8 +399,47 @@ button:disabled {
   margin-top: 6px;
 }
 
+.records-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.records-list {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.records-list li {
+  display: grid;
+  grid-template-columns: minmax(116px, 0.8fr) minmax(220px, 1.4fr) minmax(150px, 0.9fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.records-list strong,
+.records-list span,
+.records-list time {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.records-list span,
+.records-list time {
+  color: var(--muted);
+}
+
 @media (max-width: 760px) {
-  .top-bar {
+  .top-bar,
+  .records-heading {
     align-items: stretch;
     flex-direction: column;
   }
@@ -335,6 +447,10 @@ button:disabled {
   .score-board,
   .answers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .records-list li {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -353,7 +469,16 @@ button:disabled {
   }
 
   .score-board,
-  .answers {
+  .answers,
+  .control-strip {
     grid-template-columns: 1fr;
+  }
+
+  .control-strip,
+  .control-strip label,
+  input,
+  select,
+  button {
+    width: 100%;
   }
 }
