@@ -28,8 +28,13 @@ updated: 2026-06-15
 - `分數跑者` 已加入第一版教師設定與本機成績記錄：班級代碼、座號、題型、回合時間、最近 20 筆 localStorage 紀錄與 CSV 匯出。
 - `分數跑者` 跑者角色已加入待機與進行中動畫，答對時仍會往終點前進。
 - `整數對戰` 已套用同一套教師設定與本機成績記錄模式：班級代碼、座號、難度、運算、回合數、最近 20 筆 localStorage 紀錄與 CSV 匯出。
+- 三個遊戲已接上第一階段 Firebase 雲端成績骨架：本機紀錄優先、Firestore 同步、教師頁查詢與 CSV 匯出。
+- `幾何方格挑戰` 已改為固定 10 題回合，並加入教師設定、本機成績紀錄、CSV 匯出與雲端同步狀態。
 - 目前沒有後端程式或資料庫結構
-- 是否使用 Firebase 尚未決定
+- Firebase project display name：`2026-math-game-lab`；實際 Project ID：`math-game-lab`。
+- Firebase Web app config 已填入 `shared/firebase/firebaseConfig.mjs`；Firestore rules/indexes 已部署到 `math-game-lab`。
+- 教師 allowlist 已建立：`teachers/klin1007@gmail.com`，`role = "teacher"`。
+- Console 端尚需確認 Auth Google provider 已啟用，並在 GitHub Pages 實測後再啟用 App Check enforcement。
 
 ## 專案規則
 
@@ -66,10 +71,10 @@ experiment/<short-name>                暫時原型
 ## 本次驗證
 
 ```powershell
-node --test games/integer-battle/tests/integerBattleCore.test.mjs games/integer-battle/tests/localRecords.test.mjs
+node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-runner/tests/localRecords.test.mjs games/integer-battle/tests/integerBattleCore.test.mjs games/integer-battle/tests/localRecords.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs games/geometry-grid/tests/localRecords.test.mjs shared/records/cloudRecords.test.mjs
 ```
 
-結果：10 項測試全部通過。
+結果：36 項測試全部通過。
 
 2026-06-15 GitHub Pages 部署檔檢查：`分數跑者` 的教師設定、本機紀錄、CSV 匯出與跑者動畫相關 HTML/CSS/JS 均已在線上版本命中。Codex headless browser runtime 在本機沙盒中無法啟動，因此本次以部署檔抓取確認，仍建議 push 後人工開啟頁面看一次互動。
 
@@ -77,6 +82,9 @@ node --test games/integer-battle/tests/integerBattleCore.test.mjs games/integer-
 
 ## 最近紀錄
 
+- 2026-06-15：三個遊戲加入 Firebase 雲端成績同步骨架，新增共用 Firebase client、cloud record payload、Firestore rules/indexes、教師成績總覽頁。
+- 2026-06-15：`幾何方格挑戰` 改為固定 10 題回合，加入教師設定、本機成績紀錄、CSV 匯出與雲端同步狀態。
+- 2026-06-15：新增 `docs/firebase-setup.md`，記錄 Firebase Console、Firestore、Auth、App Check 與教師 allowlist 設定步驟。
 - 2026-06-15：`整數對戰` 新增教師設定、本機成績記錄與 CSV 匯出；資料只使用班級代碼與座號，不記錄姓名。
 - 2026-06-15：確認 GitHub Pages 上 `分數跑者` 的教師設定、本機紀錄、CSV 匯出與跑者動畫部署檔均存在。
 - 2026-06-15：`整數對戰` 核心與本機紀錄測試 10 項全部通過，準備提交並推送到 GitHub。
@@ -88,12 +96,12 @@ node --test games/integer-battle/tests/integerBattleCore.test.mjs games/integer-
 
 ## 未解事項
 
-- Firebase、教師端集中管理與跨裝置同步尚未導入。
-- 發布到 GitHub Pages 後，建議再手動開啟 `整數對戰` 確認本機紀錄、CSV 匯出與手機版版面。
-- `幾何方格挑戰` 尚未套用本機成績記錄模式；它目前比較偏無限練習，若要導入需先設計回合結束條件。
+- Firebase Console 端尚未完成：確認 Google Auth provider 已啟用、GitHub Pages 實測後再啟用 App Check enforcement。
+- App Check enforcement 尚未啟用，需等 GitHub Pages 實測成功後再開。
+- 尚未使用 Firebase Emulator 做 rules 自動化測試；目前已提供 rules 與前端 payload 單元測試。
 
 ## 下次開工建議
 
-1. 查看 GitHub Pages 發布後的 `整數對戰`，確認教師設定、本機紀錄、CSV 匯出與手機版版面。
-2. 評估是否替 `幾何方格挑戰` 設計回合制，讓它也能接上本機成績記錄模式。
-3. 再決定是否規劃 Firebase / Firestore 作為跨裝置同步的第二階段。
+1. 在 Firebase Console 確認 Google Authentication provider 已啟用。
+2. 發布後實測三個遊戲上傳 Firestore 與 `/teacher/` 查詢/CSV 匯出。
+3. 確認 App Check request 正常後，再啟用 App Check enforcement。

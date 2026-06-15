@@ -6,7 +6,15 @@ import {
   sanitizeOperations,
   sanitizeTotalRounds,
 } from "./integerBattleCore.mjs";
-import { createRecord, loadRecords, recordsToCsv, saveRecord } from "./localRecords.mjs";
+import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
+import {
+  createRecord,
+  loadRecords,
+  recordsToCsv,
+  saveRecord,
+  updateRecordCloudStatus,
+} from "./localRecords.mjs";
 
 const elements = {
   shell: document.querySelector(".game-shell"),
@@ -43,6 +51,7 @@ let activeRoster = readRoster();
 
 render();
 renderRecords();
+syncPendingRecords();
 
 elements.answerButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -226,6 +235,36 @@ function saveGameRecord() {
   }
 
   renderRecords();
+  syncCloudRecord(record);
+}
+
+async function syncCloudRecord(record) {
+  try {
+    const result = await uploadGameResult(record);
+    if (result.ok) {
+      updateRecordCloudStatus(record, "synced", result.id);
+      renderRecords();
+      elements.recordsStatus.textContent = "已同步到教師雲端紀錄。";
+      return;
+    }
+
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    elements.recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+  } catch (error) {
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    elements.recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
+      ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
+      : "已保存在本機，雲端暫時無法同步。";
+  }
+}
+
+async function syncPendingRecords() {
+  const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
+  for (const record of pendingRecords.slice(0, 3)) {
+    await syncCloudRecord(record);
+  }
 }
 
 function renderRecords() {
@@ -248,7 +287,7 @@ function renderRecords() {
     const finishedAt = document.createElement("time");
 
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
-    summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%`;
+    summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
     finishedAt.textContent = formatDateTime(record.finishedAt);
 
@@ -257,6 +296,12 @@ function renderRecords() {
   }
 
   elements.recordsList.append(fragment);
+}
+
+function getCloudStatusText(record) {
+  if (record.cloudStatus === "synced") return "，已同步";
+  if (record.cloudStatus === "failed") return "，待同步";
+  return "";
 }
 
 function exportRecords() {

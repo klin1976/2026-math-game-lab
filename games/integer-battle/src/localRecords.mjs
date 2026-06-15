@@ -38,6 +38,8 @@ export function createRecord(input, now = new Date()) {
     accuracy: normalizeNonNegativeInteger(input?.accuracy),
     result: normalizeText(input?.result) || "defeat",
     finishedAt: toIsoString(now),
+    cloudStatus: normalizeCloudStatus(input?.cloudStatus),
+    cloudId: normalizeOptionalText(input?.cloudId),
   };
 }
 
@@ -63,6 +65,25 @@ export function saveRecord(record, storage = globalThis.localStorage) {
   return records;
 }
 
+export function updateRecordCloudStatus(record, cloudStatus, cloudId = "", storage = globalThis.localStorage) {
+  if (!storage || !isRecord(record)) {
+    return loadRecords(storage);
+  }
+
+  const records = loadRecords(storage).map((storedRecord) => {
+    if (isSameRecord(storedRecord, record)) {
+      return {
+        ...storedRecord,
+        cloudStatus: normalizeCloudStatus(cloudStatus),
+        cloudId: normalizeOptionalText(cloudId),
+      };
+    }
+    return storedRecord;
+  });
+  storage.setItem(STORAGE_KEY, JSON.stringify(records));
+  return records;
+}
+
 export function recordsToCsv(records) {
   const rows = [
     CSV_COLUMNS.map(([header]) => header),
@@ -74,6 +95,15 @@ export function recordsToCsv(records) {
 
 function normalizeText(value) {
   return String(value ?? "").trim();
+}
+
+function normalizeOptionalText(value) {
+  const text = normalizeText(value);
+  return text || "";
+}
+
+function normalizeCloudStatus(value) {
+  return ["pending", "synced", "failed"].includes(value) ? value : "pending";
 }
 
 function normalizeOperations(value) {
@@ -108,7 +138,16 @@ function isRecord(record) {
     && Number.isInteger(record.answered)
     && Number.isInteger(record.accuracy)
     && typeof record.result === "string"
-    && typeof record.finishedAt === "string";
+    && typeof record.finishedAt === "string"
+    && (!record.cloudStatus || ["pending", "synced", "failed"].includes(record.cloudStatus))
+    && (!record.cloudId || typeof record.cloudId === "string");
+}
+
+function isSameRecord(left, right) {
+  return left.gameId === right.gameId
+    && left.classCode === right.classCode
+    && left.seatNumber === right.seatNumber
+    && left.finishedAt === right.finishedAt;
 }
 
 function escapeCsvCell(value) {

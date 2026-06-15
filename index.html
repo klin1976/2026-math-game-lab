@@ -15,6 +15,7 @@
       --integer: #1f7a6d;
       --fraction: #b45309;
       --geometry: #4f46e5;
+      --teacher: #334155;
       font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
     }
 
@@ -61,7 +62,7 @@
 
     .game-list {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 16px;
       margin: 0;
       padding: 0;
@@ -129,6 +130,14 @@
 
     .geometry .marker {
       background: var(--geometry);
+    }
+
+    .teacher {
+      color: var(--teacher);
+    }
+
+    .teacher .marker {
+      background: var(--teacher);
     }
 
     h2 {
@@ -211,6 +220,17 @@
             <p class="description">觀察座標方格上的長方形，練習面積、周長與座標判讀。</p>
           </div>
           <span class="action">進入遊戲 <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </li>
+
+      <li>
+        <a class="game-link teacher" href="./teacher/">
+          <span class="marker" aria-hidden="true">師</span>
+          <div>
+            <h2>教師成績總覽</h2>
+            <p class="description">登入後查看三個遊戲的雲端成績，依班級、遊戲與日期篩選。</p>
+          </div>
+          <span class="action">進入總覽 <span class="arrow" aria-hidden="true">→</span></span>
         </a>
       </li>
     </ul>

@@ -67,6 +67,15 @@ games/geometry-grid/
 
 目前三個遊戲都已有第一個可玩靜態版本。
 
+## Firebase 雲端成績
+
+專案已加入第一階段 Firebase 整合骨架：
+
+- 三個遊戲會先保留 localStorage 本機成績，再嘗試同步到 Firestore。
+- 教師頁位於 `teacher/`，使用 Google 登入讀取雲端成績。
+- Firebase Web config 尚需填入 `shared/firebase/firebaseConfig.mjs`。
+- 詳細設定步驟見 `docs/firebase-setup.md`。
+
 ## 下一步
 
 在本機執行各遊戲靜態頁面：

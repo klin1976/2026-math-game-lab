@@ -1,5 +1,13 @@
 ﻿import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
-import { createRecord, loadRecords, recordsToCsv, saveRecord } from "./localRecords.mjs";
+import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
+import {
+  createRecord,
+  loadRecords,
+  recordsToCsv,
+  saveRecord,
+  updateRecordCloudStatus,
+} from "./localRecords.mjs";
 
 const scoreEl = document.querySelector("#score");
 const streakEl = document.querySelector("#streak");
@@ -215,8 +223,38 @@ function saveRoundRecord() {
     saveRecord(record);
     roundSaved = true;
     renderRecords();
+    syncCloudRecord(record);
   } catch {
     recordsStatus.textContent = "本機瀏覽器暫時無法儲存紀錄。";
+  }
+}
+
+async function syncCloudRecord(record) {
+  try {
+    const result = await uploadGameResult(record);
+    if (result.ok) {
+      updateRecordCloudStatus(record, "synced", result.id);
+      renderRecords();
+      recordsStatus.textContent = "已同步到教師雲端紀錄。";
+      return;
+    }
+
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+  } catch (error) {
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
+      ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
+      : "已保存在本機，雲端暫時無法同步。";
+  }
+}
+
+async function syncPendingRecords() {
+  const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
+  for (const record of pendingRecords.slice(0, 3)) {
+    await syncCloudRecord(record);
   }
 }
 
@@ -240,7 +278,7 @@ function renderRecords() {
     const finishedAt = document.createElement("time");
 
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
-    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分，最高連勝 ${record.bestStreak}`;
+    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分，最高連勝 ${record.bestStreak}${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
     finishedAt.textContent = formatDateTime(record.finishedAt);
 
@@ -249,6 +287,12 @@ function renderRecords() {
   }
 
   recordsList.append(fragment);
+}
+
+function getCloudStatusText(record) {
+  if (record.cloudStatus === "synced") return "，已同步";
+  if (record.cloudStatus === "failed") return "，待同步";
+  return "";
 }
 
 function exportRecords() {
@@ -291,4 +335,5 @@ roundSecondsSelect.addEventListener("change", () => {
 exportRecordsButton.addEventListener("click", exportRecords);
 
 renderRecords();
+syncPendingRecords();
 resetGame();

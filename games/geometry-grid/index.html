@@ -16,8 +16,14 @@
             <p>看圖判斷面積、周長與座標。</p>
           </div>
           <div class="score-board" aria-live="polite">
-            <span>分數</span>
-            <strong id="score">0</strong>
+            <div>
+              <span>分數</span>
+              <strong id="score">0</strong>
+            </div>
+            <div>
+              <span>正確率</span>
+              <strong id="accuracy">0%</strong>
+            </div>
           </div>
         </header>
 
@@ -34,9 +40,31 @@
             <h2 id="questionText">題目載入中</h2>
             <div id="choices" class="choices" role="list"></div>
             <p id="feedback" class="feedback" aria-live="polite"></p>
-            <button id="nextButton" class="next-button" type="button">換一題</button>
+            <div class="action-row">
+              <button id="startButton" class="next-button" type="button">開始</button>
+              <button id="nextButton" class="next-button secondary" type="button">下一題</button>
+            </div>
           </section>
         </div>
+
+        <aside class="teacher-panel" aria-label="教師設定與本機成績">
+          <section class="setting-card" aria-label="教師設定">
+            <h2>教師設定</h2>
+            <label for="classCodeInput">班級代碼</label>
+            <input id="classCodeInput" type="text" inputmode="latin" autocomplete="off" maxlength="16" placeholder="例：701">
+            <label for="seatNumberInput">座號</label>
+            <input id="seatNumberInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="例：12">
+          </section>
+
+          <section class="records-card" aria-label="本機成績紀錄">
+            <div class="records-heading">
+              <h2>最近成績</h2>
+              <button id="exportRecordsButton" class="export-button" type="button">匯出 CSV</button>
+            </div>
+            <p id="recordsStatus" class="records-status">完成一回合後會在這裡留下最近成績。</p>
+            <ol id="recordsList" class="records-list"></ol>
+          </section>
+        </aside>
       </section>
     </main>
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>教師成績總覽</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="home-link" href="../">← 回到數學遊戲入口</a>
+    <main class="teacher-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">2026 數學遊戲</p>
+          <h1>教師成績總覽</h1>
+        </div>
+        <div class="auth-actions">
+          <span id="authStatus">尚未登入</span>
+          <button id="signInButton" type="button">Google 登入</button>
+          <button id="signOutButton" type="button" class="secondary" hidden>登出</button>
+        </div>
+      </header>
+
+      <section class="filters" aria-label="篩選條件">
+        <label for="classCodeFilter">班級代碼</label>
+        <input id="classCodeFilter" type="text" maxlength="16" placeholder="例：701">
+
+        <label for="gameFilter">遊戲</label>
+        <select id="gameFilter">
+          <option value="">全部</option>
+          <option value="fraction-runner">分數跑者</option>
+          <option value="integer-battle">整數對戰</option>
+          <option value="geometry-grid">幾何方格挑戰</option>
+        </select>
+
+        <label for="dateFromFilter">開始日期</label>
+        <input id="dateFromFilter" type="date">
+
+        <label for="dateToFilter">結束日期</label>
+        <input id="dateToFilter" type="date">
+
+        <button id="refreshButton" type="button">查詢</button>
+        <button id="exportButton" type="button" class="secondary">匯出 CSV</button>
+      </section>
+
+      <p id="status" class="status">登入後可以查看雲端成績。</p>
+
+      <section class="table-wrap" aria-label="成績表">
+        <table>
+          <thead>
+            <tr>
+              <th>遊戲</th>
+              <th>班級</th>
+              <th>座號</th>
+              <th>分數</th>
+              <th>表現</th>
+              <th>完成時間</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>

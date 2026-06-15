@@ -98,7 +98,13 @@ h1 {
 }
 
 .score-board {
-  min-width: 96px;
+  min-width: 220px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.score-board div {
   padding: 10px 14px;
   text-align: center;
   border-radius: 8px;
@@ -122,6 +128,13 @@ h1 {
   grid-template-columns: minmax(320px, 1fr) minmax(300px, 420px);
   gap: 24px;
   padding: 26px;
+}
+
+.teacher-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) 1fr;
+  gap: 18px;
+  padding: 0 26px 26px;
 }
 
 .grid-panel,
@@ -217,7 +230,6 @@ h2 {
 
 .next-button {
   min-height: 48px;
-  margin-top: auto;
   border: 0;
   border-radius: 8px;
   background: var(--accent);
@@ -230,6 +242,115 @@ h2 {
 .next-button:focus-visible {
   background: #b94020;
   outline: 3px solid rgba(216, 79, 42, 0.24);
+}
+
+.next-button.secondary {
+  background: #203040;
+}
+
+.next-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+}
+
+.setting-card,
+.records-card {
+  background: var(--panel);
+  border: 1px solid rgba(80, 98, 115, 0.18);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.setting-card {
+  display: grid;
+  gap: 8px;
+}
+
+.setting-card h2,
+.records-heading h2 {
+  min-height: auto;
+  font-size: 1rem;
+}
+
+.setting-card label {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.setting-card input {
+  width: 100%;
+  min-height: 42px;
+  border: 2px solid rgba(80, 98, 115, 0.24);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.setting-card input:focus-visible {
+  border-color: var(--shape);
+  outline: none;
+}
+
+.records-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export-button {
+  min-height: 38px;
+  border: 2px solid rgba(80, 98, 115, 0.24);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.export-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.records-status {
+  margin-top: 10px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.records-list {
+  max-height: 220px;
+  margin: 10px 0 0;
+  padding-left: 22px;
+  overflow: auto;
+}
+
+.records-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(80, 98, 115, 0.16);
+}
+
+.records-list strong,
+.records-list span,
+.records-list time {
+  min-width: 0;
+}
+
+.records-list span,
+.records-list time {
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .axis-label {
@@ -250,6 +371,11 @@ h2 {
 
   .stage {
     grid-template-columns: 1fr;
+  }
+
+  .teacher-panel {
+    grid-template-columns: 1fr;
+    padding: 0 18px 18px;
   }
 
   .top-bar {

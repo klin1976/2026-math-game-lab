@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isTeacher() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.token.email));
+    }
+
+    function hasOnlyAllowedTopLevelFields() {
+      return request.resource.data.keys().hasOnly([
+        'schemaVersion',
+        'gameId',
+        'classCode',
+        'seatNumber',
+        'score',
+        'finishedAtIso',
+        'createdAt',
+        'source',
+        'details'
+      ]);
+    }
+
+    function hasValidBaseFields() {
+      return request.resource.data.schemaVersion == 1
+        && request.resource.data.gameId in ['fraction-runner', 'integer-battle', 'geometry-grid']
+        && request.resource.data.classCode is string
+        && request.resource.data.classCode.size() >= 1
+        && request.resource.data.classCode.size() <= 16
+        && request.resource.data.seatNumber is string
+        && request.resource.data.seatNumber.size() >= 1
+        && request.resource.data.seatNumber.size() <= 4
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 100000
+        && request.resource.data.finishedAtIso is string
+        && request.resource.data.finishedAtIso.size() <= 32
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.source == 'github-pages'
+        && request.resource.data.details is map;
+    }
+
+    function validFractionDetails() {
+      return request.resource.data.details.keys().hasOnly(['mode', 'roundSeconds', 'bestStreak'])
+        && request.resource.data.details.mode is string
+        && request.resource.data.details.roundSeconds in [30, 60, 90]
+        && request.resource.data.details.bestStreak is int
+        && request.resource.data.details.bestStreak >= 0
+        && request.resource.data.details.bestStreak <= 100;
+    }
+
+    function validIntegerDetails() {
+      return request.resource.data.details.keys().hasOnly([
+        'level',
+        'operations',
+        'totalRounds',
+        'correct',
+        'answered',
+        'accuracy',
+        'result'
+      ])
+        && request.resource.data.details.level in ['easy', 'normal', 'boss']
+        && request.resource.data.details.operations is string
+        && request.resource.data.details.operations.size() <= 32
+        && request.resource.data.details.totalRounds in [5, 10, 15, 20]
+        && request.resource.data.details.correct is int
+        && request.resource.data.details.correct >= 0
+        && request.resource.data.details.answered is int
+        && request.resource.data.details.answered >= 0
+        && request.resource.data.details.answered <= request.resource.data.details.totalRounds
+        && request.resource.data.details.accuracy is int
+        && request.resource.data.details.accuracy >= 0
+        && request.resource.data.details.accuracy <= 100
+        && request.resource.data.details.result in ['victory', 'defeat'];
+    }
+
+    function validGeometryDetails() {
+      return request.resource.data.details.keys().hasOnly([
+        'totalRounds',
+        'correct',
+        'answered',
+        'accuracy',
+        'topicCounts'
+      ])
+        && request.resource.data.details.totalRounds == 10
+        && request.resource.data.details.correct is int
+        && request.resource.data.details.correct >= 0
+        && request.resource.data.details.correct <= 10
+        && request.resource.data.details.answered == 10
+        && request.resource.data.details.accuracy is int
+        && request.resource.data.details.accuracy >= 0
+        && request.resource.data.details.accuracy <= 100
+        && request.resource.data.details.topicCounts is map
+        && request.resource.data.details.topicCounts.keys().hasOnly(['area', 'perimeter', 'coordinate'])
+        && request.resource.data.details.topicCounts.area is int
+        && request.resource.data.details.topicCounts.perimeter is int
+        && request.resource.data.details.topicCounts.coordinate is int;
+    }
+
+    function hasValidGameDetails() {
+      return (request.resource.data.gameId == 'fraction-runner' && validFractionDetails())
+        || (request.resource.data.gameId == 'integer-battle' && validIntegerDetails())
+        || (request.resource.data.gameId == 'geometry-grid' && validGeometryDetails());
+    }
+
+    match /gameResults/{resultId} {
+      allow create: if hasOnlyAllowedTopLevelFields()
+        && hasValidBaseFields()
+        && hasValidGameDetails();
+      allow read: if isTeacher();
+      allow update, delete: if false;
+    }
+
+    match /teachers/{email} {
+      allow read: if isTeacher();
+      allow write: if false;
+    }
+  }
+}
