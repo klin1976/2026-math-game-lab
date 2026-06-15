@@ -91,6 +91,14 @@
           </div>
         </div>
 
+        <section class="setting-group roster-panel" aria-label="教師設定">
+          <h2>教師設定</h2>
+          <label for="class-code">班級代碼</label>
+          <input id="class-code" type="text" inputmode="latin" autocomplete="off" maxlength="16" placeholder="例：701">
+          <label for="seat-number">座號</label>
+          <input id="seat-number" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="例：12">
+        </section>
+
         <fieldset class="setting-group">
           <legend>難度</legend>
           <div class="segmented" role="radiogroup" aria-label="難度">
@@ -124,6 +132,15 @@
         <section class="log-panel" aria-label="回合紀錄">
           <h2>對戰紀錄</h2>
           <ol id="battle-log"></ol>
+        </section>
+
+        <section class="records-panel" aria-label="本機成績紀錄">
+          <div class="records-heading">
+            <h2>最近成績</h2>
+            <button id="export-records" class="secondary-button" type="button">匯出 CSV</button>
+          </div>
+          <p id="records-status" class="records-status">完成一局後會在這裡留下最近成績。</p>
+          <ol id="records-list" class="records-list"></ol>
         </section>
       </aside>
     </main>

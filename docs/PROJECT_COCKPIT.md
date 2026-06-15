@@ -7,7 +7,7 @@ repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
 github: https://github.com/klin1976/2026-math-game-lab
 pages: https://klin1976.github.io/2026-math-game-lab/
 branch: main
-updated: 2026-06-14
+updated: 2026-06-15
 ---
 
 # 2026 數學遊戲專案儀表板
@@ -27,6 +27,7 @@ updated: 2026-06-14
 - 已建立三個第一版可玩靜態遊戲：`整數對戰`、`分數跑者`、`幾何方格挑戰`
 - `分數跑者` 已加入第一版教師設定與本機成績記錄：班級代碼、座號、題型、回合時間、最近 20 筆 localStorage 紀錄與 CSV 匯出。
 - `分數跑者` 跑者角色已加入待機與進行中動畫，答對時仍會往終點前進。
+- `整數對戰` 已套用同一套教師設定與本機成績記錄模式：班級代碼、座號、難度、運算、回合數、最近 20 筆 localStorage 紀錄與 CSV 匯出。
 - 目前沒有後端程式或資料庫結構
 - 是否使用 Firebase 尚未決定
 
@@ -65,15 +66,20 @@ experiment/<short-name>                暫時原型
 ## 本次驗證
 
 ```powershell
-node --test games/integer-battle/tests/integerBattleCore.test.mjs games/fraction-runner/tests/fractionCore.test.mjs games/fraction-runner/tests/localRecords.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs
+node --test games/integer-battle/tests/integerBattleCore.test.mjs games/integer-battle/tests/localRecords.test.mjs
 ```
 
-結果：22 項測試全部通過。
+結果：10 項測試全部通過。
+
+2026-06-15 GitHub Pages 部署檔檢查：`分數跑者` 的教師設定、本機紀錄、CSV 匯出與跑者動畫相關 HTML/CSS/JS 均已在線上版本命中。Codex headless browser runtime 在本機沙盒中無法啟動，因此本次以部署檔抓取確認，仍建議 push 後人工開啟頁面看一次互動。
 
 2026-06-14 本機檢查：`http://127.0.0.1:4173/games/fraction-runner/` 回應 HTTP 200。先前 headless Chrome 已可產生桌機與手機截圖，但 Codex 影像檢視工具無法讀取 `C:\tmp` 截圖，因此仍建議人工看一次發布後頁面。
 
 ## 最近紀錄
 
+- 2026-06-15：`整數對戰` 新增教師設定、本機成績記錄與 CSV 匯出；資料只使用班級代碼與座號，不記錄姓名。
+- 2026-06-15：確認 GitHub Pages 上 `分數跑者` 的教師設定、本機紀錄、CSV 匯出與跑者動畫部署檔均存在。
+- 2026-06-15：`整數對戰` 核心與本機紀錄測試 10 項全部通過，準備提交並推送到 GitHub。
 - 2026-06-14：`分數跑者` 新增教師設定、本機成績記錄與 CSV 匯出；資料只使用班級代碼與座號，不記錄姓名。
 - 2026-06-14：`分數跑者` 跑者角色加入待機與跑步動畫，修正角色看起來不會動的問題。
 - 2026-06-14：完整測試 22 項全部通過，準備提交並推送到 GitHub。
@@ -83,10 +89,11 @@ node --test games/integer-battle/tests/integerBattleCore.test.mjs games/fraction
 ## 未解事項
 
 - Firebase、教師端集中管理與跨裝置同步尚未導入。
-- 發布到 GitHub Pages 後，建議再手動開啟 `分數跑者` 確認互動、CSV 匯出與動畫效果。
+- 發布到 GitHub Pages 後，建議再手動開啟 `整數對戰` 確認本機紀錄、CSV 匯出與手機版版面。
+- `幾何方格挑戰` 尚未套用本機成績記錄模式；它目前比較偏無限練習，若要導入需先設計回合結束條件。
 
 ## 下次開工建議
 
-1. 查看 GitHub Pages 發布後的 `分數跑者`，確認教師設定、本機紀錄、CSV 匯出與跑者動畫。
-2. 評估是否把本機成績記錄模式複製到 `整數對戰` 或 `幾何方格挑戰`。
+1. 查看 GitHub Pages 發布後的 `整數對戰`，確認教師設定、本機紀錄、CSV 匯出與手機版版面。
+2. 評估是否替 `幾何方格挑戰` 設計回合制，讓它也能接上本機成績記錄模式。
 3. 再決定是否規劃 Firebase / Firestore 作為跨裝置同步的第二階段。

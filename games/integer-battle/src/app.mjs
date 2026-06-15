@@ -6,9 +6,12 @@ import {
   sanitizeOperations,
   sanitizeTotalRounds,
 } from "./integerBattleCore.mjs";
+import { createRecord, loadRecords, recordsToCsv, saveRecord } from "./localRecords.mjs";
 
 const elements = {
   shell: document.querySelector(".game-shell"),
+  classCode: document.querySelector("#class-code"),
+  seatNumber: document.querySelector("#seat-number"),
   question: document.querySelector("#question"),
   feedback: document.querySelector("#feedback"),
   combo: document.querySelector("#combo"),
@@ -27,13 +30,19 @@ const elements = {
   newGame: document.querySelector("#new-game"),
   pause: document.querySelector("#pause"),
   log: document.querySelector("#battle-log"),
+  recordsList: document.querySelector("#records-list"),
+  recordsStatus: document.querySelector("#records-status"),
+  exportRecords: document.querySelector("#export-records"),
 };
 
 let state = createInitialState(readSettings());
 let currentQuestion = makeQuestion(state);
 let isPaused = false;
+let hasSavedRecord = false;
+let activeRoster = readRoster();
 
 render();
+renderRecords();
 
 elements.answerButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -55,6 +64,8 @@ elements.pause.addEventListener("click", () => {
   updateAnswerAvailability();
 });
 
+elements.exportRecords.addEventListener("click", exportRecords);
+
 [...elements.levelInputs, ...elements.operationInputs, elements.roundCount].forEach((input) => {
   input.addEventListener("change", () => {
     elements.roundCountValue.textContent = sanitizeTotalRounds(elements.roundCount.value);
@@ -63,6 +74,10 @@ elements.pause.addEventListener("click", () => {
 });
 
 function answerQuestion(selectedAnswer, button) {
+  if (state.answered === 0) {
+    activeRoster = readRoster();
+  }
+
   const wasCorrect = selectedAnswer === currentQuestion.answer;
   state = applyAnswer(state, currentQuestion, selectedAnswer);
 
@@ -90,9 +105,11 @@ function answerQuestion(selectedAnswer, button) {
 }
 
 function startNewGame() {
+  activeRoster = readRoster();
   state = createInitialState(readSettings());
   currentQuestion = makeQuestion(state);
   isPaused = false;
+  hasSavedRecord = false;
   elements.shell.classList.remove("is-paused");
   elements.pause.setAttribute("aria-label", "暫停");
   elements.pause.title = "暫停";
@@ -118,6 +135,14 @@ function readSettings() {
     operations,
     totalRounds: sanitizeTotalRounds(elements.roundCount.value),
   };
+}
+
+function readRoster() {
+  const classCode = elements.classCode.value.trim();
+  const seatNumber = elements.seatNumber.value.trim();
+  elements.classCode.value = classCode;
+  elements.seatNumber.value = seatNumber;
+  return { classCode, seatNumber };
 }
 
 function render() {
@@ -151,6 +176,7 @@ function renderGameOver() {
   elements.feedback.textContent = won ? "勝利！" : "挑戰失敗";
   elements.question.textContent = `${state.correct} / ${state.answered}`;
   elements.combo.textContent = `正確率 ${getAccuracy(state)}%`;
+  saveGameRecord();
   updateAnswerAvailability(true);
 }
 
@@ -168,4 +194,110 @@ function appendLog(wasCorrect, selectedAnswer) {
   while (elements.log.children.length > 8) {
     elements.log.lastElementChild.remove();
   }
+}
+
+function saveGameRecord() {
+  if (hasSavedRecord) return;
+  hasSavedRecord = true;
+
+  const record = createRecord({
+    classCode: activeRoster.classCode,
+    seatNumber: activeRoster.seatNumber,
+    level: state.level,
+    operations: state.operations,
+    totalRounds: state.totalRounds,
+    score: state.score,
+    correct: state.correct,
+    answered: state.answered,
+    accuracy: getAccuracy(state),
+    result: state.result,
+  });
+
+  if (!record) {
+    elements.recordsStatus.textContent = "輸入班級代碼與座號後，下一局會自動留下成績。";
+    return;
+  }
+
+  try {
+    saveRecord(record);
+  } catch {
+    elements.recordsStatus.textContent = "本機瀏覽器暫時無法儲存紀錄。";
+    return;
+  }
+
+  renderRecords();
+}
+
+function renderRecords() {
+  const records = loadRecords();
+  elements.recordsList.replaceChildren();
+  elements.exportRecords.disabled = records.length === 0;
+
+  if (records.length === 0) {
+    elements.recordsStatus.textContent = "完成一局後會在這裡留下最近成績。";
+    return;
+  }
+
+  elements.recordsStatus.textContent = `已保留最近 ${records.length} 筆紀錄。`;
+  const fragment = document.createDocumentFragment();
+
+  for (const record of records) {
+    const item = document.createElement("li");
+    const identity = document.createElement("strong");
+    const summary = document.createElement("span");
+    const finishedAt = document.createElement("time");
+
+    identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
+    summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%`;
+    finishedAt.dateTime = record.finishedAt;
+    finishedAt.textContent = formatDateTime(record.finishedAt);
+
+    item.append(identity, summary, finishedAt);
+    fragment.append(item);
+  }
+
+  elements.recordsList.append(fragment);
+}
+
+function exportRecords() {
+  const records = loadRecords();
+  if (records.length === 0) return;
+
+  const csv = recordsToCsv(records);
+  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `整數對戰成績-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function getLevelLabel(level) {
+  return {
+    easy: "簡單",
+    normal: "普通",
+    boss: "魔王",
+  }[level] ?? level;
+}
+
+function getOperationsLabel(operations) {
+  return String(operations)
+    .split("+")
+    .map((operation) => ({
+      add: "加法",
+      subtract: "減法",
+      multiply: "乘法",
+    }[operation] ?? operation))
+    .join("、");
+}
+
+function formatDateTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("zh-Hant", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }
