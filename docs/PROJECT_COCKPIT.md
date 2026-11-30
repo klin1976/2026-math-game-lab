@@ -72,6 +72,32 @@ experiment/<short-name>                暫時原型
 
 ## 本次驗證
 
+### 2026-11-30 Firestore Emulator 權限測試
+
+本機 Firestore Emulator **6 項全數通過**，既有 Node.js 單元測試 **36 項全數通過**。
+
+| 權限測試 | 結果 |
+| --- | --- |
+| 未登入的分數跑者新增合規成績 | 通過 |
+| 未登入的整數對戰新增合規成績 | 通過 |
+| 未登入的幾何方格挑戰新增合規成績 | 通過 |
+| 遊戲端寫入負分遭拒 | 通過 |
+| 未登入與已登入非教師皆無法讀取單筆或依班級查詢 | 通過 |
+| 授權教師只查到指定班級的三筆成績，依完成時間由新到舊排序 | 通過 |
+
+使用 Node.js 22、Java 21，從 repo 根目錄執行下列 PowerShell 指令。Emulator 在 `127.0.0.1:8180` 啟動，使用本機 demo 專案與虛構資料。
+
+```powershell
+Push-Location tests/firestore
+npm ci
+Pop-Location
+npx --yes firebase-tools@14.10.1 emulators:exec --only firestore --project demo-math-game-rules "node --test tests/firestore/rules.emulator.mjs"
+$mathTests = rg --files -g '*.test.mjs' games shared
+node --test @mathTests
+```
+
+測試載入 repo 的 `firestore.rules`。正式環境的複合索引與 App Check 強制驗證沿用 GitHub Pages 的實測結果。
+
 ### 2026-11-30 GitHub Pages 重新部署
 
 - `0ad6133` 的首次部署中，artifact 上傳步驟成功，但部署步驟回報找不到 `github-pages`。事後透過 GitHub API 查到同一次執行的 artifact，名稱正確且尚未過期。推測部署查詢時，上傳完成的 artifact 尚未可見，GitHub 未確認此次執行的根因。 [失敗紀錄](https://github.com/klin1976/2026-math-game-lab/actions/runs/46336522969) · [同類問題追蹤](https://github.com/actions/deploy-pages/issues/451)
@@ -98,6 +124,8 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 最近紀錄
 
+- 2026-11-30：新增 Firestore Emulator 權限測試，6 項權限測試與 36 項既有單元測試均通過。重跑步驟記於本駕駛艙與 `docs/firebase-setup.md`。
+
 - 2026-11-30：新增 OAuth 授權網域，修復 Firestore 班級篩選缺少複合索引的問題，並用 `QA261130` 核對篩選與 CSV 匯出。
 - 2026-11-30：修正 Web App 未註冊 App Check 導致的 HTTP 400，切換至 reCAPTCHA Enterprise，啟用兩項服務的強制驗證並完成 `QAEN261130` 正式站重測。
 
@@ -115,7 +143,7 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 未解事項
 
-- 尚未使用 Firebase Emulator 做 rules 自動化測試；目前已提供 rules 與前端 payload 單元測試。
+- Firestore Emulator 測試、設定及駕駛艙更新目前留在本機，待提交。
 
 ## 下次開工建議
 

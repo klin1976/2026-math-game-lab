@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import {
+  collection, doc, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+  serverTimestamp, setDoc, where,
+} from "firebase/firestore";
+import { buildGameResultPayload } from "../../shared/records/cloudRecords.mjs";
+
+const projectId = "demo-math-game-rules";
+const classCode = "EM-701";
+const teacherEmail = "teacher@example.test";
+const rounds = { totalRounds: 10, correct: 7, answered: 10, accuracy: 70 };
+const results = [
+  { gameId: "fraction-runner", score: 40, mode: "mixed", roundSeconds: 30, bestStreak: 3 },
+  { gameId: "integer-battle", score: 700, level: "normal", operations: "add", result: "victory", ...rounds },
+  { gameId: "geometry-grid", score: 70, topicCounts: { area: 3, perimeter: 3, coordinate: 4 }, ...rounds },
+];
+
+let env;
+
+function payload(result, minute, code = classCode) {
+  return buildGameResultPayload({
+    ...result,
+    classCode: code,
+    seatNumber: "07",
+    finishedAt: new Date(Date.UTC(2026, 5, 15, 8, minute)).toISOString(),
+  }, serverTimestamp());
+}
+
+function classResults(db) {
+  return query(
+    collection(db, "gameResults"),
+    where("classCode", "==", classCode),
+    orderBy("finishedAtIso", "desc"),
+    limit(500),
+  );
+}
+
+before(async () => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^127\.0\.0\.1:\d+$/, "Start the local Firestore Emulator before running this suite.");
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: await readFile(new URL("../../firestore.rules", import.meta.url), "utf8") },
+  });
+  await env.clearFirestore();
+});
+
+after(async () => {
+  await env?.cleanup();
+});
+
+for (const [minute, result] of results.entries()) {
+  test(`未登入遊戲端可新增 ${result.gameId} 的合規成績`, async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertSucceeds(setDoc(doc(db, "gameResults", result.gameId), payload(result, minute)));
+  });
+}
+
+test("拒絕遊戲端寫入負分", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const invalid = { ...payload(results[0], 0), score: -1 };
+  await assertFails(setDoc(doc(db, "gameResults", "invalid-score"), invalid));
+});
+
+test("未登入與已登入非教師皆無法讀取單筆或依班級查詢", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "gameResults", "read-check"), payload(results[0], 3));
+  });
+  const anonymous = env.unauthenticatedContext().firestore();
+  const student = env.authenticatedContext("student", { email: "student@example.test" }).firestore();
+  for (const db of [anonymous, student]) {
+    await assertFails(getDocFromServer(doc(db, "gameResults", "read-check")));
+    await assertFails(getDocsFromServer(classResults(db)));
+  }
+});
+
+test("授權教師只查到指定班級的成績，並依完成時間倒序排列", async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "teachers", teacherEmail), { role: "teacher" });
+  });
+  const game = env.unauthenticatedContext().firestore();
+  for (const [minute, result] of results.entries()) {
+    await setDoc(doc(game, "gameResults", result.gameId), payload(result, minute));
+  }
+  await setDoc(doc(game, "gameResults", "another-class"), payload(results[0], 3, "EM-702"));
+
+  const teacher = env.authenticatedContext("teacher", { email: teacherEmail }).firestore();
+  const snapshot = await assertSucceeds(getDocsFromServer(classResults(teacher)));
+  assert.deepEqual(snapshot.docs.map((result) => result.id), results.map((result) => result.gameId).reverse());
+  assert.ok(snapshot.docs.every((result) => result.data().classCode === classCode));
+});

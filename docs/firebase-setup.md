@@ -55,3 +55,16 @@ klin1976.github.io
 3. Firebase 設定完成後，確認紀錄同步到 Firestore `gameResults`。
 4. 使用教師 allowlist 帳號開啟 `/teacher/`。
 5. 測試班級、遊戲、日期篩選與 CSV 匯出。
+
+## 6. 本機 Firestore 權限測試
+
+從 repo 根目錄執行。需要 Node.js 22 與 Java 21。
+
+```powershell
+Push-Location tests/firestore
+npm ci
+Pop-Location
+npx --yes firebase-tools@14.10.1 emulators:exec --only firestore --project demo-math-game-rules "node --test tests/firestore/rules.emulator.mjs"
+```
+
+測試會載入 repo 的 `firestore.rules`，以虛構資料驗證三款遊戲寫入、拒絕不合規寫入、拒絕非教師讀取，以及授權教師依班級查詢。Firestore Emulator 不檢查正式環境的複合索引或 App Check 強制驗證。
