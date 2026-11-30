@@ -72,6 +72,12 @@ experiment/<short-name>                暫時原型
 
 ## 本次驗證
 
+### 2026-11-30 GitHub Pages 重新部署
+
+- `0ad6133` 的首次部署中，artifact 上傳步驟成功，但部署步驟回報找不到 `github-pages`。事後透過 GitHub API 查到同一次執行的 artifact，名稱正確且尚未過期。推測部署查詢時，上傳完成的 artifact 尚未可見，GitHub 未確認此次執行的根因。 [失敗紀錄](https://github.com/klin1976/2026-math-game-lab/actions/runs/46336522969) · [同類問題追蹤](https://github.com/actions/deploy-pages/issues/451)
+- 從 `main` 手動觸發全新的 workflow 執行，確認部署的提交仍是 `0ad6133`，執行結果為成功。 [成功紀錄](https://github.com/klin1976/2026-math-game-lab/actions/runs/46337292554)
+- 部署後下載兩個線上檔案，均回傳 HTTP 200，且與 `0ad6133` 中的對應檔案逐位元組一致。 [專案駕駛艙](https://klin1976.github.io/2026-math-game-lab/docs/PROJECT_COCKPIT.md) · [Firestore 索引定義](https://klin1976.github.io/2026-math-game-lab/firestore.indexes.json)
+
 2026-11-30 在 App Check 強制驗證啟用後重測。Authentication 拒絕未帶有效 App Check 權杖的請求（HTTP 401）。在 GitHub Pages 登出後重新以 Google 登入教師頁成功，三款遊戲各完成一局，遊戲端均顯示已同步。教師頁依虛構班級 `QAEN261130` 篩選，成功查到座號 `97` 的三筆新成績。
 
 | 遊戲 | 分數 | 表現 |
@@ -109,9 +115,8 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 未解事項
 
-- 正式環境複合索引已啟用，本機 `firestore.indexes.json` 的對應定義待提交。
 - 尚未使用 Firebase Emulator 做 rules 自動化測試；目前已提供 rules 與前端 payload 單元測試。
 
 ## 下次開工建議
 
-1. 提交複合索引定義與本次駕駛艙更新。
+1. 若 Pages 再次回報找不到 artifact，先查該次執行的 artifact 名稱與狀態，再視結果觸發新的 workflow 執行。
