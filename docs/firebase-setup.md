@@ -10,7 +10,7 @@
 4. Web app config 已填入 `shared/firebase/firebaseConfig.mjs`。
 5. Firestore Database 已可用，rules/indexes 已部署到 `math-game-lab`。
 6. 啟用 Authentication 的 Google provider。
-7. App Check 已使用 reCAPTCHA v3，site key 已填入 `appCheckSiteKey`。
+7. Web app 已在 Firebase App Check 註冊 Fraud Defense（reCAPTCHA Enterprise），網站金鑰已填入 `appCheckSiteKey`。
 
 ## 2. 部署 Firestore 設定
 
@@ -40,13 +40,13 @@ teachers/klin1007@gmail.com
 
 ## 4. GitHub Pages App Check
 
-App Check 設定中加入允許網域：
+在 Google Cloud Fraud Defense 的網站評分金鑰中設定允許網域：
 
 ```text
 klin1976.github.io
 ```
 
-App Check site key 已填入 repo。正式啟用 enforcement 前，建議先觀察 App Check request 是否正常。
+前端使用 `ReCaptchaEnterpriseProvider`。在 GitHub Pages 確認 App Check 權杖交換成功，並驗證教師登入、班級篩選及三款遊戲的成績同步後，再啟用強制驗證。
 
 ## 5. 驗收
 

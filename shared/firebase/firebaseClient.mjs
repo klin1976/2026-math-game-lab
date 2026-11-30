@@ -46,11 +46,11 @@ async function initializeServices() {
   ]);
 
   if (isAppCheckConfigured() && typeof window !== "undefined") {
-    const { initializeAppCheck, ReCaptchaV3Provider } = await import(
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(
       `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app-check.js`
     );
     initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(appCheckSiteKey),
+      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
       isTokenAutoRefreshEnabled: true,
     });
   }
