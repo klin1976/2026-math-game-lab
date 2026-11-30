@@ -7,7 +7,7 @@ repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
 github: https://github.com/klin1976/2026-math-game-lab
 pages: https://klin1976.github.io/2026-math-game-lab/
 branch: main
-updated: 2026-06-15
+updated: 2026-11-30
 ---
 
 # 2026 數學遊戲專案儀表板
@@ -30,11 +30,13 @@ updated: 2026-06-15
 - `整數對戰` 已套用同一套教師設定與本機成績記錄模式：班級代碼、座號、難度、運算、回合數、最近 20 筆 localStorage 紀錄與 CSV 匯出。
 - 三個遊戲已接上第一階段 Firebase 雲端成績骨架：本機紀錄優先、Firestore 同步、教師頁查詢與 CSV 匯出。
 - `幾何方格挑戰` 已改為固定 10 題回合，並加入教師設定、本機成績紀錄、CSV 匯出與雲端同步狀態。
-- 目前沒有後端程式或資料庫結構
+- 前端由 GitHub Pages 提供，雲端成績儲存在 Firestore `gameResults`。
 - Firebase project display name：`2026-math-game-lab`；實際 Project ID：`math-game-lab`。
 - Firebase Web app config 已填入 `shared/firebase/firebaseConfig.mjs`；Firestore rules/indexes 已部署到 `math-game-lab`。
 - 教師 allowlist 已建立：`teachers/klin1007@gmail.com`，`role = "teacher"`。
-- Console 端尚需確認 Auth Google provider 已啟用，並在 GitHub Pages 實測後再啟用 App Check enforcement。
+- Firebase Authentication 已啟用 Google 登入，OAuth 授權網域已加入 `klin1976.github.io`。
+- Firestore 已啟用 `gameResults` 集合複合索引（`classCode` 升冪、`finishedAtIso` 降冪，索引 ID `CICAgOi3kJAK`）。本機定義已補入 `firestore.indexes.json`。
+- Firebase Web App 已註冊 reCAPTCHA Enterprise（Fraud Defense）。Cloud Firestore 與 Authentication 均已啟用 App Check 強制驗證。前端修正已隨提交 `d25dac1` 發布至 GitHub Pages。
 
 ## 專案規則
 
@@ -70,6 +72,14 @@ experiment/<short-name>                暫時原型
 
 ## 本次驗證
 
+2026-11-30 在 App Check 強制驗證啟用後重測。Authentication 拒絕未帶有效 App Check 權杖的請求（HTTP 401）。在 GitHub Pages 登出後重新以 Google 登入教師頁成功，三款遊戲各完成一局，遊戲端均顯示已同步。教師頁依虛構班級 `QAEN261130` 篩選，成功查到座號 `97` 的三筆新成績。
+
+| 遊戲 | 分數 | 表現 |
+| --- | ---: | --- |
+| 整數對戰 | 100 | 正確率 10% |
+| 分數跑者 | 10 | 最高連勝 1 |
+| 幾何方格挑戰 | 20 | 正確率 20% |
+
 ```powershell
 node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-runner/tests/localRecords.test.mjs games/integer-battle/tests/integerBattleCore.test.mjs games/integer-battle/tests/localRecords.test.mjs games/geometry-grid/tests/geometryGridCore.test.mjs games/geometry-grid/tests/localRecords.test.mjs shared/records/cloudRecords.test.mjs
 ```
@@ -81,6 +91,9 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 2026-06-14 本機檢查：`http://127.0.0.1:4173/games/fraction-runner/` 回應 HTTP 200。先前 headless Chrome 已可產生桌機與手機截圖，但 Codex 影像檢視工具無法讀取 `C:\tmp` 截圖，因此仍建議人工看一次發布後頁面。
 
 ## 最近紀錄
+
+- 2026-11-30：新增 OAuth 授權網域，修復 Firestore 班級篩選缺少複合索引的問題，並用 `QA261130` 核對篩選與 CSV 匯出。
+- 2026-11-30：修正 Web App 未註冊 App Check 導致的 HTTP 400，切換至 reCAPTCHA Enterprise，啟用兩項服務的強制驗證並完成 `QAEN261130` 正式站重測。
 
 - 2026-06-15：三個遊戲加入 Firebase 雲端成績同步骨架，新增共用 Firebase client、cloud record payload、Firestore rules/indexes、教師成績總覽頁。
 - 2026-06-15：`幾何方格挑戰` 改為固定 10 題回合，加入教師設定、本機成績紀錄、CSV 匯出與雲端同步狀態。
@@ -96,12 +109,9 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 未解事項
 
-- Firebase Console 端尚未完成：確認 Google Auth provider 已啟用、GitHub Pages 實測後再啟用 App Check enforcement。
-- App Check enforcement 尚未啟用，需等 GitHub Pages 實測成功後再開。
+- 正式環境複合索引已啟用，本機 `firestore.indexes.json` 的對應定義待提交。
 - 尚未使用 Firebase Emulator 做 rules 自動化測試；目前已提供 rules 與前端 payload 單元測試。
 
 ## 下次開工建議
 
-1. 在 Firebase Console 確認 Google Authentication provider 已啟用。
-2. 發布後實測三個遊戲上傳 Firestore 與 `/teacher/` 查詢/CSV 匯出。
-3. 確認 App Check request 正常後，再啟用 App Check enforcement。
+1. 提交複合索引定義與本次駕駛艙更新。
