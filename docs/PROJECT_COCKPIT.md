@@ -7,7 +7,7 @@ repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
 github: https://github.com/klin1976/2026-math-game-lab
 pages: https://klin1976.github.io/2026-math-game-lab/
 branch: main
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # 2026 數學遊戲專案儀表板
@@ -72,6 +72,12 @@ experiment/<short-name>                暫時原型
 
 ## 本次驗證
 
+### 2026-12-01 GitHub Pages 發布 `8902bd4`
+
+- 推送至 `main` 後，首次部署回報找不到 `github-pages` artifact。GitHub API 事後查得到同名且未過期的 artifact，可能是部署步驟查詢時尚未可見。 [首次失敗紀錄](https://github.com/klin1976/2026-math-game-lab/actions/runs/46555831202)
+- 手動重新觸發 GitHub Pages workflow，確認同一提交 `8902bd4` 部署成功。 [重新部署成功紀錄](https://github.com/klin1976/2026-math-game-lab/actions/runs/46555935414)
+- 部署後逐位元組比對，兩份線上文件均回傳 HTTP 200，且各自與 `8902bd4` 內的對應檔案一致。 [專案駕駛艙](https://klin1976.github.io/2026-math-game-lab/docs/PROJECT_COCKPIT.md) · [Firebase 設定手冊](https://klin1976.github.io/2026-math-game-lab/docs/firebase-setup.md)
+
 ### 2026-11-30 Firestore Emulator 權限測試
 
 本機 Firestore Emulator **6 項全數通過**，既有 Node.js 單元測試 **36 項全數通過**。
@@ -124,6 +130,8 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 最近紀錄
 
+- 2026-12-01：Firestore Emulator 測試、設定和文件已隨 `8902bd4` 推送至 `main`。GitHub Pages 重新部署後完成線上文件比對，本次發布未執行 Firebase 部署。
+
 - 2026-11-30：新增 Firestore Emulator 權限測試，6 項權限測試與 36 項既有單元測試均通過。重跑步驟記於本駕駛艙與 `docs/firebase-setup.md`。
 
 - 2026-11-30：新增 OAuth 授權網域，修復 Firestore 班級篩選缺少複合索引的問題，並用 `QA261130` 核對篩選與 CSV 匯出。
@@ -143,7 +151,6 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 未解事項
 
-- Firestore Emulator 測試、設定及駕駛艙更新目前留在本機，待提交。
 
 ## 下次開工建議
 
