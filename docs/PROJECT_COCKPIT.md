@@ -72,6 +72,13 @@ experiment/<short-name>                暫時原型
 
 ## 本次驗證
 
+### 2026-12-02 分數跑者課前演練
+
+- 使用虛構班級 `QAFR261202`、座號 `96` 在正式站選「異分母加減」完成一局 60 秒，得到 **70 分、最高連勝 5 題**。遊戲頁顯示成績已同步到教師雲端紀錄。 [分數跑者正式站](https://klin1976.github.io/2026-math-game-lab/games/fraction-runner/)
+- 教師頁依班級 `QAFR261202`、遊戲「分數跑者」及日期 `2026-12-02` 篩選，查到 1 筆成績。匯出 CSV 後讀回確認僅有 1 筆，遊戲、班級、座號、分數與最高連勝都與教師頁一致。 [教師成績總覽](https://klin1976.github.io/2026-math-game-lab/teacher/)
+- 原先開啟的遊戲分頁未出現在可接手的分頁清單中。重新開啟正式站後，選擇題型、作答、結算與同步都順利完成。
+- 教師頁第一次 Google 登入未完成，畫面顯示無法讀取雲端成績。再點一次「Google 登入」後成功，接著查詢與匯出皆正常。
+
 ### 2026-12-02 分數跑者試玩教材發布
 
 - 10 分鐘小班試玩使用「異分母加減」，每人完成一局 60 秒。教學流程包含學生操作、課中觀察、教師頁成績核對與離場題補練判斷。 [格式化教學流程](https://github.com/klin1976/2026-math-game-lab/blob/5f282a9fa1fcc350899ac645f948ad0477b08494/games/fraction-runner/teaching/trial-guide.md) · [Pages Markdown 原檔](https://klin1976.github.io/2026-math-game-lab/games/fraction-runner/teaching/trial-guide.md)
@@ -135,6 +142,8 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 2026-06-14 本機檢查：`http://127.0.0.1:4173/games/fraction-runner/` 回應 HTTP 200。先前 headless Chrome 已可產生桌機與手機截圖，但 Codex 影像檢視工具無法讀取 `C:\tmp` 截圖，因此仍建議人工看一次發布後頁面。
 
 ## 最近紀錄
+
+- 2026-12-02 完成分數跑者課前演練。虛構班級 `QAFR261202` 的 96 號成績已同步，教師頁查詢與 CSV 匯出驗證通過。
 
 - 2026-12-02 已發布分數跑者 10 分鐘異分母加減試玩流程與教師觀察表，並完成 `5f282a9` 的線上教材開啟及下載驗證。
 
