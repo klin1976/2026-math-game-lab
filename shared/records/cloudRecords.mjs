@@ -1,14 +1,56 @@
 import { FirebaseNotConfiguredError, getAuthApi, getFirebaseServices, getFirestoreApi } from "../firebase/firebaseClient.mjs";
+import {
+  escapeCsvCell,
+  getLocalDateBoundaryIso,
+  normalizeClassCode,
+  normalizeNonNegativeInteger,
+  normalizePercent,
+  normalizePositiveInteger,
+  normalizeSeatNumber,
+  normalizeText,
+  toIsoString,
+} from "./recordUtils.mjs";
 
 export const CLOUD_COLLECTION = "gameResults";
 export const SCHEMA_VERSION = 1;
+export const QUERY_LIMIT = 500;
+
+export const GAME_LABELS = Object.freeze({
+  "fraction-runner": "分數跑者",
+  "integer-battle": "整數對戰",
+  "geometry-grid": "幾何方格挑戰",
+});
+
+export const FRACTION_MODE_LABELS = Object.freeze({
+  mixed: "綜合練習",
+  compare: "分數比較",
+  simplify: "約分",
+  sameDenominator: "同分母加減",
+  differentDenominator: "異分母加減",
+});
+
+export const INTEGER_LEVEL_LABELS = Object.freeze({
+  easy: "簡單",
+  normal: "普通",
+  boss: "魔王",
+});
+
+export const OPERATION_LABELS = Object.freeze({
+  add: "加法",
+  subtract: "減法",
+  multiply: "乘法",
+});
 
 const CSV_COLUMNS = Object.freeze([
-  ["遊戲", "gameId"],
+  ["遊戲", "gameLabel"],
   ["班級代碼", "classCode"],
   ["座號", "seatNumber"],
   ["分數", "score"],
   ["表現", "performance"],
+  ["題型／難度", "modeOrLevel"],
+  ["細節", "detailText"],
+  ["作答／答對", "roundStats"],
+  ["結果", "resultLabel"],
   ["完成時間", "finishedAtIso"],
 ]);
 
@@ -46,12 +88,16 @@ export async function listGameResults(filters = {}) {
     getFirestoreApi(),
   ]);
   const { collection, getDocs, limit, orderBy, query, where } = firestore;
-  const clauses = [orderBy("finishedAtIso", "desc"), limit(500)];
+  const clauses = [orderBy("finishedAtIso", "desc"), limit(QUERY_LIMIT)];
 
-  if (filters.classCode) clauses.unshift(where("classCode", "==", String(filters.classCode).trim()));
+  const normalizedClassCode = normalizeClassCode(filters.classCode);
+  if (normalizedClassCode) clauses.unshift(where("classCode", "==", normalizedClassCode));
   if (filters.gameId) clauses.unshift(where("gameId", "==", filters.gameId));
-  if (filters.dateFrom) clauses.unshift(where("finishedAtIso", ">=", `${filters.dateFrom}T00:00:00.000Z`));
-  if (filters.dateTo) clauses.unshift(where("finishedAtIso", "<=", `${filters.dateTo}T23:59:59.999Z`));
+
+  const dateFromIso = getLocalDateBoundaryIso(filters.dateFrom, "start");
+  const dateToIso = getLocalDateBoundaryIso(filters.dateTo, "end");
+  if (dateFromIso) clauses.unshift(where("finishedAtIso", ">=", dateFromIso));
+  if (dateToIso) clauses.unshift(where("finishedAtIso", "<=", dateToIso));
 
   const snapshot = await getDocs(query(collection(db, CLOUD_COLLECTION), ...clauses));
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
@@ -93,9 +139,60 @@ export async function observeTeacherAuth(callback) {
 export function recordsToCsv(records) {
   const rows = [
     CSV_COLUMNS.map(([header]) => header),
-    ...records.map((record) => CSV_COLUMNS.map(([, key]) => key === "performance" ? getPerformanceText(record) : record[key])),
+    ...records.map((record) => {
+      const formatted = formatRecordFields(record);
+      return CSV_COLUMNS.map(([, key]) => formatted[key]);
+    }),
   ];
   return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+}
+
+export function formatRecordFields(record) {
+  const details = record?.details ?? {};
+  const gameId = record?.gameId ?? "";
+  let modeOrLevel = "";
+  let detailText = "";
+  let roundStats = "";
+  let resultLabel = "";
+
+  if (gameId === "fraction-runner") {
+    modeOrLevel = FRACTION_MODE_LABELS[details.mode] ?? details.mode ?? "";
+    detailText = `${details.roundSeconds ?? 60} 秒`;
+    resultLabel = `連勝 ${details.bestStreak ?? 0}`;
+  } else if (gameId === "integer-battle") {
+    modeOrLevel = INTEGER_LEVEL_LABELS[details.level] ?? details.level ?? "";
+    detailText = formatOperationsLabel(details.operations);
+    roundStats = `${details.correct ?? 0}/${details.answered ?? 0}（共 ${details.totalRounds ?? 0}）`;
+    resultLabel = details.result === "victory" ? "勝利" : "失敗";
+  } else if (gameId === "geometry-grid") {
+    modeOrLevel = "固定十題";
+    const topics = details.topicCounts ?? {};
+    detailText = `面${topics.area ?? 0}/周${topics.perimeter ?? 0}/座${topics.coordinate ?? 0}`;
+    roundStats = `${details.correct ?? 0}/${details.answered ?? 0}`;
+    resultLabel = `${details.accuracy ?? 0}%`;
+  }
+
+  return {
+    gameId,
+    gameLabel: GAME_LABELS[gameId] ?? gameId,
+    classCode: record?.classCode ?? "",
+    seatNumber: record?.seatNumber ?? "",
+    score: record?.score ?? 0,
+    performance: getPerformanceText(record),
+    modeOrLevel,
+    detailText,
+    roundStats,
+    resultLabel,
+    finishedAtIso: record?.finishedAtIso ?? "",
+  };
+}
+
+export function formatOperationsLabel(operations) {
+  return String(operations ?? "")
+    .split("+")
+    .filter(Boolean)
+    .map((operation) => OPERATION_LABELS[operation] ?? operation)
+    .join("、");
 }
 
 export function getPerformanceText(record) {
@@ -103,19 +200,49 @@ export function getPerformanceText(record) {
   if (record?.gameId === "fraction-runner") {
     return `最高連勝 ${details.bestStreak ?? 0}`;
   }
-  if (record?.gameId === "integer-battle") {
-    return `正確率 ${details.accuracy ?? 0}%`;
-  }
-  if (record?.gameId === "geometry-grid") {
+  if (record?.gameId === "integer-battle" || record?.gameId === "geometry-grid") {
     return `正確率 ${details.accuracy ?? 0}%`;
   }
   return "";
 }
 
+export function computeClassSummary(records = []) {
+  const list = Array.isArray(records) ? records : [];
+  const totalCount = list.length;
+  const distinctSeats = new Set(
+    list.map((r) => `${normalizeClassCode(r.classCode)}#${normalizeSeatNumber(r.seatNumber)}`).filter(Boolean),
+  ).size;
+  const avgScore = totalCount
+    ? Math.round(list.reduce((sum, r) => sum + (Number(r.score) || 0), 0) / totalCount)
+    : 0;
+
+  const accuracyValues = list
+    .filter((r) => r.gameId === "integer-battle" || r.gameId === "geometry-grid")
+    .map((r) => Number(r.details?.accuracy))
+    .filter((v) => Number.isFinite(v));
+  const avgAccuracy = accuracyValues.length
+    ? Math.round(accuracyValues.reduce((sum, v) => sum + v, 0) / accuracyValues.length)
+    : null;
+
+  const streakValues = list
+    .filter((r) => r.gameId === "fraction-runner")
+    .map((r) => Number(r.details?.bestStreak) || 0);
+  const topStreak = streakValues.length ? Math.max(...streakValues) : null;
+
+  return {
+    totalCount,
+    distinctSeats,
+    avgScore,
+    avgAccuracy,
+    topStreak,
+    mayBeTruncated: totalCount >= QUERY_LIMIT,
+  };
+}
+
 function normalizeRecord(record) {
   const gameId = normalizeGameId(record?.gameId);
-  const classCode = normalizeText(record?.classCode);
-  const seatNumber = normalizeText(record?.seatNumber);
+  const classCode = normalizeClassCode(record?.classCode);
+  const seatNumber = normalizeSeatNumber(record?.seatNumber);
   if (!gameId || !classCode || !seatNumber) return null;
 
   const score = normalizeNonNegativeInteger(record?.score);
@@ -132,30 +259,36 @@ function normalizeGameId(value) {
 
 function normalizeDetails(gameId, record) {
   if (gameId === "fraction-runner") {
+    const rawMode = normalizeText(record.mode);
+    const mode = Object.hasOwn(FRACTION_MODE_LABELS, rawMode) ? rawMode : "mixed";
     return {
-      mode: normalizeText(record.mode) || "mixed",
+      mode,
       roundSeconds: normalizePositiveInteger(record.roundSeconds, 60),
       bestStreak: normalizeNonNegativeInteger(record.bestStreak),
     };
   }
 
   if (gameId === "integer-battle") {
+    const answered = normalizeNonNegativeInteger(record.answered);
+    const correct = Math.min(answered, normalizeNonNegativeInteger(record.correct));
     return {
-      level: normalizeText(record.level) || "easy",
+      level: Object.hasOwn(INTEGER_LEVEL_LABELS, normalizeText(record.level)) ? normalizeText(record.level) : "easy",
       operations: normalizeText(record.operations) || "add",
       totalRounds: normalizePositiveInteger(record.totalRounds, 10),
-      correct: normalizeNonNegativeInteger(record.correct),
-      answered: normalizeNonNegativeInteger(record.answered),
+      correct,
+      answered,
       accuracy: normalizePercent(record.accuracy),
-      result: normalizeText(record.result) || "defeat",
+      result: normalizeText(record.result) === "victory" ? "victory" : "defeat",
     };
   }
 
   if (gameId === "geometry-grid") {
+    const answered = normalizeNonNegativeInteger(record.answered);
+    const correct = Math.min(answered, normalizeNonNegativeInteger(record.correct));
     return {
       totalRounds: normalizePositiveInteger(record.totalRounds, 10),
-      correct: normalizeNonNegativeInteger(record.correct),
-      answered: normalizeNonNegativeInteger(record.answered),
+      correct,
+      answered,
       accuracy: normalizePercent(record.accuracy),
       topicCounts: normalizeTopicCounts(record.topicCounts),
     };
@@ -171,32 +304,4 @@ function normalizeTopicCounts(value) {
     perimeter: normalizeNonNegativeInteger(source.perimeter),
     coordinate: normalizeNonNegativeInteger(source.coordinate ?? source.topRight ?? source.bottomLeft),
   };
-}
-
-function normalizeText(value) {
-  return String(value ?? "").trim();
-}
-
-function normalizePositiveInteger(value, fallback) {
-  const number = Number(value);
-  return Number.isInteger(number) && number > 0 ? number : fallback;
-}
-
-function normalizeNonNegativeInteger(value) {
-  const number = Number(value);
-  return Number.isInteger(number) && number >= 0 ? number : 0;
-}
-
-function normalizePercent(value) {
-  return Math.min(100, Math.max(0, normalizeNonNegativeInteger(value)));
-}
-
-function toIsoString(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
-}
-
-function escapeCsvCell(value) {
-  const text = String(value ?? "");
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

@@ -1,5 +1,14 @@
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
+import {
+  downloadCsvFile,
+  formatDateTimeTw,
+  formatLocalDateKey,
+  normalizeClassCode,
+  normalizeSeatNumber,
+  readPrefilledClassCode,
+  saveLastClassCode,
+} from "../../../shared/records/recordUtils.mjs";
 import { GRID_SIZE, createRound, isCorrectChoice } from "./geometryGridCore.mjs";
 import {
   createRecord,
@@ -20,6 +29,7 @@ const elements = {
   accuracy: document.querySelector("#accuracy"),
   classCode: document.querySelector("#classCodeInput"),
   seatNumber: document.querySelector("#seatNumberInput"),
+  topicSelect: document.querySelector("#topicSelect"),
   startButton: document.querySelector("#startButton"),
   roundLabel: document.querySelector("#roundLabel"),
   topicLabel: document.querySelector("#topicLabel"),
@@ -27,8 +37,11 @@ const elements = {
   choices: document.querySelector("#choices"),
   feedback: document.querySelector("#feedback"),
   nextButton: document.querySelector("#nextButton"),
+  reviewPanel: document.querySelector("#reviewPanel"),
+  reviewList: document.querySelector("#reviewList"),
   recordsList: document.querySelector("#recordsList"),
   recordsStatus: document.querySelector("#recordsStatus"),
+  resyncButton: document.querySelector("#resyncButton"),
   exportRecordsButton: document.querySelector("#exportRecordsButton"),
 };
 
@@ -42,6 +55,16 @@ let answeredCurrentRound = false;
 let playing = false;
 let activeRoster = readRoster();
 let roundSaved = false;
+let pendingTimeoutId = null;
+let wrongItems = [];
+let isSyncing = false;
+
+function clearPendingTimeout() {
+  if (pendingTimeoutId) {
+    window.clearTimeout(pendingTimeoutId);
+    pendingTimeoutId = null;
+  }
+}
 
 function startGame() {
   activeRoster = readRoster();
@@ -51,26 +74,32 @@ function startGame() {
     return;
   }
 
+  saveLastClassCode(activeRoster.classCode);
+  clearPendingTimeout();
   score = 0;
   roundNumber = 1;
   correct = 0;
   answered = 0;
+  wrongItems = [];
   topicCounts = createTopicCounts();
   playing = true;
   roundSaved = false;
+  if (elements.reviewPanel) elements.reviewPanel.hidden = true;
   setSettingsDisabled(true);
   updateStats();
   startRound();
 }
 
 function startRound() {
-  currentRound = createRound(roundNumber);
+  clearPendingTimeout();
+  const topicFilter = elements.topicSelect?.value ?? "all";
+  currentRound = createRound(roundNumber, Math.random, topicFilter);
   answeredCurrentRound = false;
   countTopic(currentRound.topic);
   elements.roundLabel.textContent = `第 ${roundNumber} / ${TOTAL_ROUNDS} 題`;
   elements.topicLabel.textContent = currentRound.topic;
   elements.questionText.textContent = currentRound.questionText;
-  elements.feedback.textContent = "選一個答案吧。";
+  elements.feedback.textContent = "選一個答案吧。（支援鍵盤 1–4 選答）";
   elements.feedback.className = "feedback";
   elements.nextButton.disabled = true;
   renderGrid(currentRound.rect);
@@ -79,14 +108,15 @@ function startRound() {
 
 function renderChoices(round) {
   elements.choices.replaceChildren();
-  for (const choice of round.choices) {
+  round.choices.forEach((choice, index) => {
     const button = document.createElement("button");
     button.className = "choice-button";
     button.type = "button";
+    button.dataset.keyIndex = String(index + 1);
     button.textContent = choice;
     button.addEventListener("click", () => handleChoice(button, choice));
     elements.choices.append(button);
-  }
+  });
 }
 
 function handleChoice(button, choice) {
@@ -99,22 +129,38 @@ function handleChoice(button, choice) {
     correct += 1;
     score += 10;
     button.classList.add("correct");
-    elements.feedback.textContent = roundNumber >= TOTAL_ROUNDS ? "答對了，準備結算。" : "答對了！準備挑戰下一題。";
+    elements.feedback.textContent = roundNumber >= TOTAL_ROUNDS
+      ? `答對了！${currentRound.explanation}`
+      : `答對了！${currentRound.explanation}`;
     elements.feedback.className = "feedback good";
   } else {
     button.classList.add("wrong");
-    elements.feedback.textContent = `正確答案是 ${currentRound.answerText}。`;
+    wrongItems.push({
+      questionText: currentRound.questionText,
+      selected: choice,
+      answer: currentRound.answerText,
+      explanation: currentRound.explanation,
+    });
+    renderGrid(currentRound.rect, currentRound);
+    elements.feedback.textContent = `正確答案是 ${currentRound.answerText}。${currentRound.explanation}`;
     elements.feedback.className = "feedback bad";
   }
 
   disableChoices();
   updateStats();
+  clearPendingTimeout();
 
   if (roundNumber >= TOTAL_ROUNDS) {
-    window.setTimeout(endGame, 700);
+    pendingTimeoutId = window.setTimeout(() => {
+      pendingTimeoutId = null;
+      endGame();
+    }, 1100);
   } else {
     elements.nextButton.disabled = false;
-    window.setTimeout(nextRound, 700);
+    pendingTimeoutId = window.setTimeout(() => {
+      pendingTimeoutId = null;
+      nextRound();
+    }, 1100);
   }
 }
 
@@ -126,13 +172,36 @@ function disableChoices() {
 
 function nextRound() {
   if (!playing || !answeredCurrentRound) return;
+  clearPendingTimeout();
   roundNumber += 1;
   startRound();
+}
+
+function renderReview() {
+  if (!elements.reviewPanel || !elements.reviewList) return;
+  elements.reviewList.replaceChildren();
+  if (wrongItems.length === 0) {
+    elements.reviewPanel.hidden = true;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  for (const item of wrongItems) {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    title.textContent = `${item.questionText}（你選：${item.selected}，正解：${item.answer}）`;
+    detail.textContent = item.explanation;
+    li.append(title, detail);
+    fragment.append(li);
+  }
+  elements.reviewList.append(fragment);
+  elements.reviewPanel.hidden = false;
 }
 
 function endGame() {
   if (!playing && roundSaved) return;
 
+  clearPendingTimeout();
   playing = false;
   setSettingsDisabled(false);
   elements.nextButton.disabled = true;
@@ -140,6 +209,7 @@ function endGame() {
   elements.feedback.textContent = "完成一回合，可以再開始下一回合。";
   elements.feedback.className = "feedback good";
   elements.choices.replaceChildren();
+  renderReview();
   saveRoundRecord();
 }
 
@@ -176,25 +246,46 @@ async function syncCloudRecord(record) {
       updateRecordCloudStatus(record, "synced", result.id);
       renderRecords();
       elements.recordsStatus.textContent = "已同步到教師雲端紀錄。";
-      return;
+      return true;
     }
 
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     elements.recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+    return false;
   } catch (error) {
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     elements.recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
       ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
       : "已保存在本機，雲端暫時無法同步。";
+    return false;
   }
 }
 
-async function syncPendingRecords() {
+async function syncPendingRecords(isManual = false) {
+  if (isSyncing) return;
   const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  for (const record of pendingRecords.slice(0, 3)) {
-    await syncCloudRecord(record);
+  if (pendingRecords.length === 0) {
+    if (isManual) elements.recordsStatus.textContent = "所有本機紀錄都已同步。";
+    return;
+  }
+
+  isSyncing = true;
+  if (elements.resyncButton) elements.resyncButton.disabled = true;
+  let successCount = 0;
+  try {
+    for (const record of pendingRecords.slice(0, 5)) {
+      if (await syncCloudRecord(record)) successCount += 1;
+    }
+    if (isManual) {
+      elements.recordsStatus.textContent = successCount > 0
+        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
+        : "目前仍無法同步，請確認網路連線後再試。";
+    }
+  } finally {
+    isSyncing = false;
+    if (elements.resyncButton) elements.resyncButton.disabled = false;
   }
 }
 
@@ -202,6 +293,8 @@ function renderRecords() {
   const records = loadRecords();
   elements.recordsList.replaceChildren();
   elements.exportRecordsButton.disabled = records.length === 0;
+  const hasPending = records.some((record) => record.cloudStatus !== "synced");
+  if (elements.resyncButton) elements.resyncButton.disabled = isSyncing || !hasPending;
 
   if (records.length === 0) {
     elements.recordsStatus.textContent = "完成一回合後會在這裡留下最近成績。";
@@ -220,7 +313,7 @@ function renderRecords() {
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
     summary.textContent = `${record.score} 分，正確率 ${record.accuracy}%${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
-    finishedAt.textContent = formatDateTime(record.finishedAt);
+    finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
     item.append(identity, summary, finishedAt);
     fragment.append(item);
@@ -232,20 +325,10 @@ function renderRecords() {
 function exportRecords() {
   const records = loadRecords();
   if (records.length === 0) return;
-
-  const csv = recordsToCsv(records);
-  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `幾何方格成績-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  downloadCsvFile(`幾何方格成績-${formatLocalDateKey()}.csv`, recordsToCsv(records));
 }
 
-function renderGrid(rect) {
+function renderGrid(rect, hintRound = null) {
   const svg = elements.grid;
   svg.replaceChildren();
   svg.setAttribute("viewBox", `0 0 ${SVG_SIZE} ${SVG_SIZE}`);
@@ -300,22 +383,62 @@ function renderGrid(rect) {
     svg.append(yText);
   }
 
+  const rectX = PADDING + rect.x * CELL;
+  const rectY = PADDING + (GRID_SIZE - rect.y - rect.height) * CELL;
+  const rectW = rect.width * CELL;
+  const rectH = rect.height * CELL;
+
   const shape = createSvgElement("rect", {
-    x: PADDING + rect.x * CELL,
-    y: PADDING + (GRID_SIZE - rect.y - rect.height) * CELL,
-    width: rect.width * CELL,
-    height: rect.height * CELL,
+    x: rectX,
+    y: rectY,
+    width: rectW,
+    height: rectH,
     fill: "#d7e8ff",
     stroke: "#2f80ed",
     "stroke-width": "4",
     rx: "4",
   });
   svg.append(shape);
+
+  if (hintRound?.hintType === "dimensions") {
+    const widthLabel = createSvgElement("text", {
+      x: rectX + rectW / 2,
+      y: Math.max(PADDING - 8, rectY - 8),
+      "text-anchor": "middle",
+      fill: "#b83232",
+      "font-size": "15",
+      "font-weight": "700",
+    });
+    widthLabel.textContent = `長 ${rect.width}`;
+    svg.append(widthLabel);
+
+    const heightLabel = createSvgElement("text", {
+      x: rectX + rectW + 24,
+      y: rectY + rectH / 2 + 5,
+      "text-anchor": "middle",
+      fill: "#b83232",
+      "font-size": "15",
+      "font-weight": "700",
+    });
+    heightLabel.textContent = `寬 ${rect.height}`;
+    svg.append(heightLabel);
+  } else if (hintRound?.targetPoint) {
+    const px = PADDING + hintRound.targetPoint.x * CELL;
+    const py = PADDING + (GRID_SIZE - hintRound.targetPoint.y) * CELL;
+    svg.append(createSvgElement("circle", {
+      cx: px,
+      cy: py,
+      r: 8,
+      fill: "#b83232",
+      stroke: "#ffffff",
+      "stroke-width": "2",
+    }));
+  }
 }
 
 function readRoster() {
-  const classCode = elements.classCode.value.trim();
-  const seatNumber = elements.seatNumber.value.trim();
+  const classCode = normalizeClassCode(elements.classCode.value);
+  const seatNumber = normalizeSeatNumber(elements.seatNumber.value);
   elements.classCode.value = classCode;
   elements.seatNumber.value = seatNumber;
   return { classCode, seatNumber };
@@ -324,6 +447,7 @@ function readRoster() {
 function setSettingsDisabled(disabled) {
   elements.classCode.disabled = disabled;
   elements.seatNumber.disabled = disabled;
+  if (elements.topicSelect) elements.topicSelect.disabled = disabled;
   elements.startButton.disabled = disabled;
 }
 
@@ -353,15 +477,6 @@ function getCloudStatusText(record) {
   return "";
 }
 
-function formatDateTime(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("zh-Hant-TW", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
-}
-
 function lineAttrs(x1, y1, x2, y2, stroke, strokeWidth) {
   return { x1, y1, x2, y2, stroke, "stroke-width": strokeWidth };
 }
@@ -374,13 +489,41 @@ function createSvgElement(name, attrs = {}) {
   return element;
 }
 
+function handleKeydown(event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    if (event.key === "Enter" && !playing) startGame();
+    return;
+  }
+  if (event.key === "Enter") {
+    if (!playing) startGame();
+    else if (answeredCurrentRound && roundNumber < TOTAL_ROUNDS) nextRound();
+    return;
+  }
+  if (!playing || answeredCurrentRound) return;
+  const idx = Number(event.key);
+  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
+    const button = elements.choices.querySelector(`button[data-key-index="${idx}"]`);
+    if (button && !button.disabled) button.click();
+  }
+}
+
 elements.startButton.addEventListener("click", startGame);
 elements.nextButton.addEventListener("click", nextRound);
+if (elements.resyncButton) elements.resyncButton.addEventListener("click", () => syncPendingRecords(true));
 elements.exportRecordsButton.addEventListener("click", exportRecords);
+window.addEventListener("online", () => syncPendingRecords(false));
+document.addEventListener("keydown", handleKeydown);
+
+const prefilledClass = readPrefilledClassCode();
+if (prefilledClass) elements.classCode.value = prefilledClass;
 
 renderRecords();
-syncPendingRecords();
+syncPendingRecords(false);
 updateStats();
 elements.nextButton.disabled = true;
-elements.feedback.textContent = "輸入班級代碼與座號後開始 10 題挑戰。";
+elements.feedback.textContent = "輸入班級代碼與座號後開始 10 題挑戰。（支援鍵盤 1–4 選答）";
 renderGrid(createRound(1).rect);
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../../sw.js").catch(() => {});
+}

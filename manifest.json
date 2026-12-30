@@ -1,0 +1,9 @@
+{
+  "name": "2026 數學遊戲",
+  "short_name": "數學遊戲",
+  "lang": "zh-Hant",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1f7a6d"
+}

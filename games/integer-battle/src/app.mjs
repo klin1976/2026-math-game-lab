@@ -9,6 +9,15 @@ import {
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
+  downloadCsvFile,
+  formatDateTimeTw,
+  formatLocalDateKey,
+  normalizeClassCode,
+  normalizeSeatNumber,
+  readPrefilledClassCode,
+  saveLastClassCode,
+} from "../../../shared/records/recordUtils.mjs";
+import {
   createRecord,
   loadRecords,
   recordsToCsv,
@@ -38,8 +47,11 @@ const elements = {
   newGame: document.querySelector("#new-game"),
   pause: document.querySelector("#pause"),
   log: document.querySelector("#battle-log"),
+  reviewPanel: document.querySelector("#review-panel"),
+  reviewList: document.querySelector("#review-list"),
   recordsList: document.querySelector("#records-list"),
   recordsStatus: document.querySelector("#records-status"),
+  resyncRecords: document.querySelector("#resync-records"),
   exportRecords: document.querySelector("#export-records"),
 };
 
@@ -48,10 +60,26 @@ let currentQuestion = makeQuestion(state);
 let isPaused = false;
 let hasSavedRecord = false;
 let activeRoster = readRoster();
+let pendingTimeoutId = null;
+let wrongItems = [];
+let isSyncing = false;
+
+const prefilledClass = readPrefilledClassCode();
+if (prefilledClass) {
+  elements.classCode.value = prefilledClass;
+  activeRoster = readRoster();
+}
+
+function clearPendingTimeout() {
+  if (pendingTimeoutId) {
+    window.clearTimeout(pendingTimeoutId);
+    pendingTimeoutId = null;
+  }
+}
 
 render();
 renderRecords();
-syncPendingRecords();
+syncPendingRecords(false);
 
 elements.answerButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -73,7 +101,12 @@ elements.pause.addEventListener("click", () => {
   updateAnswerAvailability();
 });
 
+if (elements.resyncRecords) {
+  elements.resyncRecords.addEventListener("click", () => syncPendingRecords(true));
+}
 elements.exportRecords.addEventListener("click", exportRecords);
+window.addEventListener("online", () => syncPendingRecords(false));
+document.addEventListener("keydown", handleKeydown);
 
 [...elements.levelInputs, ...elements.operationInputs, elements.roundCount].forEach((input) => {
   input.addEventListener("change", () => {
@@ -85,6 +118,13 @@ elements.exportRecords.addEventListener("click", exportRecords);
 function answerQuestion(selectedAnswer, button) {
   if (state.answered === 0) {
     activeRoster = readRoster();
+    if (!activeRoster.classCode || !activeRoster.seatNumber) {
+      elements.feedback.classList.add("bad");
+      elements.feedback.textContent = "請先輸入班級代碼與座號再開始作答。";
+      (activeRoster.classCode ? elements.seatNumber : elements.classCode).focus();
+      return;
+    }
+    saveLastClassCode(activeRoster.classCode);
   }
 
   const wasCorrect = selectedAnswer === currentQuestion.answer;
@@ -93,11 +133,20 @@ function answerQuestion(selectedAnswer, button) {
   button.classList.add(wasCorrect ? "correct" : "wrong");
   elements.feedback.classList.toggle("bad", !wasCorrect);
   elements.feedback.textContent = wasCorrect ? "命中！" : `正確答案是 ${currentQuestion.answer}`;
+  if (!wasCorrect) {
+    wrongItems.push({
+      text: currentQuestion.text,
+      selected: selectedAnswer,
+      answer: currentQuestion.answer,
+    });
+  }
   appendLog(wasCorrect, selectedAnswer);
   renderStats();
   updateAnswerAvailability(true);
+  clearPendingTimeout();
 
-  window.setTimeout(() => {
+  pendingTimeoutId = window.setTimeout(() => {
+    pendingTimeoutId = null;
     elements.answerButtons.forEach((answerButton) => {
       answerButton.classList.remove("correct", "wrong");
     });
@@ -107,25 +156,32 @@ function answerQuestion(selectedAnswer, button) {
       return;
     }
 
-    currentQuestion = makeQuestion(state);
+    currentQuestion = makeQuestion(state, Math.random, currentQuestion.text);
     renderQuestion();
     updateAnswerAvailability();
   }, 520);
 }
 
 function startNewGame() {
+  clearPendingTimeout();
   activeRoster = readRoster();
+  if (activeRoster.classCode) saveLastClassCode(activeRoster.classCode);
   state = createInitialState(readSettings());
   currentQuestion = makeQuestion(state);
   isPaused = false;
   hasSavedRecord = false;
+  wrongItems = [];
+  if (elements.reviewPanel) elements.reviewPanel.hidden = true;
   elements.shell.classList.remove("is-paused");
   elements.pause.setAttribute("aria-label", "暫停");
   elements.pause.title = "暫停";
   elements.pause.querySelector("span").textContent = "Ⅱ";
   elements.feedback.classList.remove("bad");
-  elements.feedback.textContent = "準備開始";
+  elements.feedback.textContent = "準備開始（支援鍵盤 1–4 選答）";
   elements.log.replaceChildren();
+  elements.answerButtons.forEach((answerButton) => {
+    answerButton.classList.remove("correct", "wrong");
+  });
   render();
 }
 
@@ -147,8 +203,8 @@ function readSettings() {
 }
 
 function readRoster() {
-  const classCode = elements.classCode.value.trim();
-  const seatNumber = elements.seatNumber.value.trim();
+  const classCode = normalizeClassCode(elements.classCode.value);
+  const seatNumber = normalizeSeatNumber(elements.seatNumber.value);
   elements.classCode.value = classCode;
   elements.seatNumber.value = seatNumber;
   return { classCode, seatNumber };
@@ -179,12 +235,30 @@ function renderStats() {
   elements.rivalHealth.style.width = `${state.rivalHealth}%`;
 }
 
+function renderReview() {
+  if (!elements.reviewPanel || !elements.reviewList) return;
+  elements.reviewList.replaceChildren();
+  if (wrongItems.length === 0) {
+    elements.reviewPanel.hidden = true;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  for (const item of wrongItems) {
+    const li = document.createElement("li");
+    li.textContent = `${item.text} = ${item.answer}（你選：${item.selected}）`;
+    fragment.append(li);
+  }
+  elements.reviewList.append(fragment);
+  elements.reviewPanel.hidden = false;
+}
+
 function renderGameOver() {
   const won = state.result === "victory";
   elements.feedback.classList.toggle("bad", !won);
   elements.feedback.textContent = won ? "勝利！" : "挑戰失敗";
   elements.question.textContent = `${state.correct} / ${state.answered}`;
   elements.combo.textContent = `正確率 ${getAccuracy(state)}%`;
+  renderReview();
   saveGameRecord();
   updateAnswerAvailability(true);
 }
@@ -245,25 +319,46 @@ async function syncCloudRecord(record) {
       updateRecordCloudStatus(record, "synced", result.id);
       renderRecords();
       elements.recordsStatus.textContent = "已同步到教師雲端紀錄。";
-      return;
+      return true;
     }
 
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     elements.recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+    return false;
   } catch (error) {
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     elements.recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
       ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
       : "已保存在本機，雲端暫時無法同步。";
+    return false;
   }
 }
 
-async function syncPendingRecords() {
+async function syncPendingRecords(isManual = false) {
+  if (isSyncing) return;
   const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  for (const record of pendingRecords.slice(0, 3)) {
-    await syncCloudRecord(record);
+  if (pendingRecords.length === 0) {
+    if (isManual) elements.recordsStatus.textContent = "所有本機紀錄都已同步。";
+    return;
+  }
+
+  isSyncing = true;
+  if (elements.resyncRecords) elements.resyncRecords.disabled = true;
+  let successCount = 0;
+  try {
+    for (const record of pendingRecords.slice(0, 5)) {
+      if (await syncCloudRecord(record)) successCount += 1;
+    }
+    if (isManual) {
+      elements.recordsStatus.textContent = successCount > 0
+        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
+        : "目前仍無法同步，請確認網路連線後再試。";
+    }
+  } finally {
+    isSyncing = false;
+    if (elements.resyncRecords) elements.resyncRecords.disabled = false;
   }
 }
 
@@ -271,6 +366,8 @@ function renderRecords() {
   const records = loadRecords();
   elements.recordsList.replaceChildren();
   elements.exportRecords.disabled = records.length === 0;
+  const hasPending = records.some((record) => record.cloudStatus !== "synced");
+  if (elements.resyncRecords) elements.resyncRecords.disabled = isSyncing || !hasPending;
 
   if (records.length === 0) {
     elements.recordsStatus.textContent = "完成一局後會在這裡留下最近成績。";
@@ -289,7 +386,7 @@ function renderRecords() {
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
     summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
-    finishedAt.textContent = formatDateTime(record.finishedAt);
+    finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
     item.append(identity, summary, finishedAt);
     fragment.append(item);
@@ -307,14 +404,7 @@ function getCloudStatusText(record) {
 function exportRecords() {
   const records = loadRecords();
   if (records.length === 0) return;
-
-  const csv = recordsToCsv(records);
-  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `整數對戰成績-${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  downloadCsvFile(`整數對戰成績-${formatLocalDateKey()}.csv`, recordsToCsv(records));
 }
 
 function getLevelLabel(level) {
@@ -336,13 +426,21 @@ function getOperationsLabel(operations) {
     .join("、");
 }
 
-function formatDateTime(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("zh-Hant", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+function handleKeydown(event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    return;
+  }
+  if (isPaused || state.isOver) {
+    if (event.key === "Enter" && state.isOver) startNewGame();
+    return;
+  }
+  const idx = Number(event.key);
+  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
+    const button = elements.answerButtons[idx - 1];
+    if (button && !button.disabled) button.click();
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../../sw.js").catch(() => {});
 }

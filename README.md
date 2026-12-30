@@ -28,22 +28,17 @@ feature/geometry-grid-teacher-mode
 experiment/probability-cards
 ```
 
-不建議長期維護 `game/<game-name>` 分支；這個專案是數學遊戲教學庫，使用單一主分支搭配短期功能分支會更容易維護、測試與部署。
+## 測試指令
 
-## 遊戲筆記建議格式
+使用 Node.js 22 執行所有單元測試：
 
-每個遊戲資料夾請加入一份簡短筆記，回答下列問題：
+```bash
+npm test
+```
 
-- 這個遊戲練習哪一個數學概念？
-- 適合哪個年級或學習程度？
-- 核心遊戲循環是什麼？
-- 遊戲如何檢查答案或計分？
-- 教師應該能調整哪些設定？
-- 已完成哪些手動或自動測試？
+GitHub Actions 會在每次推送到 `main` 時先執行單元測試，通過後只打包公開靜態檔案（`index.html`、`manifest.json`、`sw.js`、`games/`、`teacher/`、`shared/`）部署到 GitHub Pages。
 
 ## 目前狀態
-
-本專案於 2026-06-10 初始化，作為 2026 數學遊戲工作的主倉庫。
 
 GitHub repository：
 
@@ -57,31 +52,17 @@ https://github.com/klin1976/2026-math-game-lab
 https://klin1976.github.io/2026-math-game-lab/
 ```
 
-目前遊戲資料夾：
+目前遊戲與頁面：
 
-```text
-games/integer-battle/
-games/fraction-runner/
-games/geometry-grid/
-```
-
-目前三個遊戲都已有第一個可玩靜態版本。
+- `games/integer-battle/`：整數對戰（支援迷思誘答、開局防呆、錯題回顧、鍵盤 1–4 選答）
+- `games/fraction-runner/`：分數跑者（修正約分互質與同／異分母題型、固定 4 選項、錯題回顧）
+- `games/geometry-grid/`：幾何方格挑戰（支援題型篩選、SVG 邊長／頂點提示、錯題回顧）
+- `teacher/`：教師成績總覽（摘要統計卡片、不重複座號、展開 `details`、座號排序、班級預填連結產生）
 
 ## Firebase 雲端成績
 
-專案已加入第一階段 Firebase 整合骨架：
-
-- 三個遊戲會先保留 localStorage 本機成績，再嘗試同步到 Firestore。
-- 教師頁位於 `teacher/`，使用 Google 登入讀取雲端成績。
-- Firebase Web config 尚需填入 `shared/firebase/firebaseConfig.mjs`。
+- 三個遊戲皆採用本機 `localStorage` 優先，並支援自動同步、手動「重新同步」與網路恢復（`online`）自動補傳至 Firestore `gameResults`。
+- 班級代碼統一正規化為大寫，並支援 URL `?class=701A` 預填與記住最近使用的班級代碼。
+- 日期篩選與 CSV 匯出檔名皆已改用瀏覽器本地時區（修正 UTC+8 早課漏查問題）。
+- `shared/firebase/firebaseConfig.mjs` 已完成正式環境設定，並啟用 Google Auth、教師 allowlist 與 reCAPTCHA Enterprise App Check 強制驗證。
 - 詳細設定步驟見 `docs/firebase-setup.md`。
-
-## 下一步
-
-在本機執行各遊戲靜態頁面：
-
-```text
-games/integer-battle/index.html
-games/fraction-runner/index.html
-games/geometry-grid/index.html
-```

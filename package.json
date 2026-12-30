@@ -1,0 +1,8 @@
+{
+  "name": "2026-math-game-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test shared/records/cloudRecords.test.mjs games/*/tests/*.test.mjs"
+  }
+}

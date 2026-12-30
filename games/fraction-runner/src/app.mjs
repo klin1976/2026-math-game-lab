@@ -1,6 +1,15 @@
-﻿import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
+import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
+import {
+  downloadCsvFile,
+  formatDateTimeTw,
+  formatLocalDateKey,
+  normalizeClassCode,
+  normalizeSeatNumber,
+  readPrefilledClassCode,
+  saveLastClassCode,
+} from "../../../shared/records/recordUtils.mjs";
 import {
   createRecord,
   loadRecords,
@@ -24,8 +33,11 @@ const questionText = document.querySelector("#questionText");
 const answersEl = document.querySelector("#answers");
 const feedbackEl = document.querySelector("#feedback");
 const explanationEl = document.querySelector("#explanation");
+const reviewPanel = document.querySelector("#reviewPanel");
+const reviewList = document.querySelector("#reviewList");
 const recordsList = document.querySelector("#recordsList");
 const recordsStatus = document.querySelector("#recordsStatus");
+const resyncButton = document.querySelector("#resyncButton");
 const exportRecordsButton = document.querySelector("#exportRecordsButton");
 
 const DEFAULT_ROUND_SECONDS = 60;
@@ -37,9 +49,19 @@ let bestStreak = 0;
 let progress = 0;
 let timeLeft = DEFAULT_ROUND_SECONDS;
 let timerId = null;
+let pendingTimeoutId = null;
 let currentQuestion = null;
 let playing = false;
 let roundSaved = false;
+let wrongItems = [];
+let isSyncing = false;
+
+function clearPendingTimeout() {
+  if (pendingTimeoutId) {
+    window.clearTimeout(pendingTimeoutId);
+    pendingTimeoutId = null;
+  }
+}
 
 function updateStats() {
   scoreEl.textContent = score;
@@ -64,14 +86,37 @@ function stopTimer() {
   }
 }
 
+function renderReview() {
+  if (!reviewPanel || !reviewList) return;
+  reviewList.replaceChildren();
+  if (wrongItems.length === 0) {
+    reviewPanel.hidden = true;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  for (const item of wrongItems) {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    title.textContent = `${item.prompt}（你選：${item.selected}，正解：${item.answer}）`;
+    detail.textContent = item.explanation;
+    li.append(title, detail);
+    fragment.append(li);
+  }
+  reviewList.append(fragment);
+  reviewPanel.hidden = false;
+}
+
 function endRound() {
   if (!playing && roundSaved) return;
 
+  clearPendingTimeout();
   playing = false;
   updateRunnerMotion();
   stopTimer();
   setSettingsDisabled(false);
   saveRoundRecord();
+  renderReview();
   questionType.textContent = "本回合結束";
   questionText.textContent = `你得到 ${score} 分，最高連勝 ${bestStreak} 題。`;
   clearAnswers();
@@ -84,15 +129,16 @@ function renderQuestion() {
   questionText.textContent = currentQuestion.prompt;
   clearAnswers();
 
-  for (const option of currentQuestion.options) {
+  currentQuestion.options.forEach((option, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "answer-button";
     button.textContent = option.label;
     button.dataset.value = option.value;
+    button.dataset.keyIndex = String(index + 1);
     button.addEventListener("click", () => handleAnswer(button));
     answersEl.append(button);
-  }
+  });
 }
 
 function handleAnswer(button) {
@@ -119,43 +165,57 @@ function handleAnswer(button) {
     streak = 0;
     progress = Math.max(0, progress - 1);
     button.classList.add("wrong");
+    wrongItems.push({
+      prompt: currentQuestion.prompt,
+      selected: selectedValue,
+      answer: currentQuestion.answer,
+      explanation: currentQuestion.explanation,
+    });
     setFeedback(`再想一次，正確答案是 ${currentQuestion.answer}。`, currentQuestion.explanation);
   }
 
   updateStats();
+  clearPendingTimeout();
 
   if (progress >= MAX_PROGRESS) {
-    window.setTimeout(endRound, 650);
+    pendingTimeoutId = window.setTimeout(() => {
+      pendingTimeoutId = null;
+      endRound();
+    }, 650);
     return;
   }
 
-  window.setTimeout(() => {
+  pendingTimeoutId = window.setTimeout(() => {
+    pendingTimeoutId = null;
     if (playing) renderQuestion();
   }, 850);
 }
 
 function resetGame() {
+  clearPendingTimeout();
   stopTimer();
   score = 0;
   streak = 0;
   bestStreak = 0;
   progress = 0;
+  wrongItems = [];
   timeLeft = getSelectedRoundSeconds();
   currentQuestion = null;
   playing = false;
   roundSaved = false;
+  if (reviewPanel) reviewPanel.hidden = true;
   updateRunnerMotion();
   setSettingsDisabled(false);
   questionType.textContent = "選擇題型後按開始";
   questionText.textContent = "準備好了嗎？";
   clearAnswers();
-  setFeedback("選對答案，跑者就會往終點前進。");
+  setFeedback("選對答案，跑者就會往終點前進。（支援鍵盤 1–4 選答、Enter 開始）");
   updateStats();
 }
 
 function startGame() {
-  const classCode = classCodeInput.value.trim();
-  const seatNumber = seatNumberInput.value.trim();
+  const classCode = normalizeClassCode(classCodeInput.value);
+  const seatNumber = normalizeSeatNumber(seatNumberInput.value);
 
   if (!classCode || !seatNumber) {
     setFeedback("請先輸入班級代碼與座號。", "第一版只記錄班級代碼與座號，不記錄姓名。");
@@ -165,13 +225,17 @@ function startGame() {
 
   classCodeInput.value = classCode;
   seatNumberInput.value = seatNumber;
+  saveLastClassCode(classCode);
+  clearPendingTimeout();
   score = 0;
   streak = 0;
   bestStreak = 0;
   progress = 0;
+  wrongItems = [];
   timeLeft = getSelectedRoundSeconds();
   playing = true;
   roundSaved = false;
+  if (reviewPanel) reviewPanel.hidden = true;
   updateRunnerMotion();
   setSettingsDisabled(true);
   setFeedback("比賽開始，選出正確答案！");
@@ -236,25 +300,46 @@ async function syncCloudRecord(record) {
       updateRecordCloudStatus(record, "synced", result.id);
       renderRecords();
       recordsStatus.textContent = "已同步到教師雲端紀錄。";
-      return;
+      return true;
     }
 
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+    return false;
   } catch (error) {
     updateRecordCloudStatus(record, "failed");
     renderRecords();
     recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
       ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
       : "已保存在本機，雲端暫時無法同步。";
+    return false;
   }
 }
 
-async function syncPendingRecords() {
+async function syncPendingRecords(isManual = false) {
+  if (isSyncing) return;
   const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  for (const record of pendingRecords.slice(0, 3)) {
-    await syncCloudRecord(record);
+  if (pendingRecords.length === 0) {
+    if (isManual) recordsStatus.textContent = "所有本機紀錄都已同步。";
+    return;
+  }
+
+  isSyncing = true;
+  if (resyncButton) resyncButton.disabled = true;
+  let successCount = 0;
+  try {
+    for (const record of pendingRecords.slice(0, 5)) {
+      if (await syncCloudRecord(record)) successCount += 1;
+    }
+    if (isManual) {
+      recordsStatus.textContent = successCount > 0
+        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
+        : "目前仍無法同步，請確認網路連線後再試。";
+    }
+  } finally {
+    isSyncing = false;
+    if (resyncButton) resyncButton.disabled = false;
   }
 }
 
@@ -262,6 +347,8 @@ function renderRecords() {
   const records = loadRecords();
   recordsList.replaceChildren();
   exportRecordsButton.disabled = records.length === 0;
+  const hasPending = records.some((record) => record.cloudStatus !== "synced");
+  if (resyncButton) resyncButton.disabled = isSyncing || !hasPending;
 
   if (records.length === 0) {
     recordsStatus.textContent = "完成一回合後會在這裡留下紀錄。";
@@ -280,7 +367,7 @@ function renderRecords() {
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
     summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分，最高連勝 ${record.bestStreak}${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
-    finishedAt.textContent = formatDateTime(record.finishedAt);
+    finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
     item.append(identity, summary, finishedAt);
     fragment.append(item);
@@ -298,30 +385,30 @@ function getCloudStatusText(record) {
 function exportRecords() {
   const records = loadRecords();
   if (records.length === 0) return;
-
-  const csv = recordsToCsv(records);
-  const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `分數跑者成績-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  downloadCsvFile(`分數跑者成績-${formatLocalDateKey()}.csv`, recordsToCsv(records));
 }
 
 function getModeLabel(mode) {
   return [...modeSelect.options].find((option) => option.value === mode)?.textContent ?? mode;
 }
 
-function formatDateTime(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("zh-Hant-TW", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
+function handleKeydown(event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    if (event.key === "Enter" && !playing) {
+      startGame();
+    }
+    return;
+  }
+  if (event.key === "Enter" && !playing) {
+    startGame();
+    return;
+  }
+  if (!playing) return;
+  const idx = Number(event.key);
+  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
+    const button = answersEl.querySelector(`button[data-key-index="${idx}"]`);
+    if (button && !button.disabled) button.click();
+  }
 }
 
 startButton.addEventListener("click", startGame);
@@ -332,8 +419,18 @@ roundSecondsSelect.addEventListener("change", () => {
     updateStats();
   }
 });
+if (resyncButton) resyncButton.addEventListener("click", () => syncPendingRecords(true));
 exportRecordsButton.addEventListener("click", exportRecords);
+window.addEventListener("online", () => syncPendingRecords(false));
+document.addEventListener("keydown", handleKeydown);
+
+const prefilledClass = readPrefilledClassCode();
+if (prefilledClass) classCodeInput.value = prefilledClass;
 
 renderRecords();
-syncPendingRecords();
+syncPendingRecords(false);
 resetGame();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../../sw.js").catch(() => {});
+}

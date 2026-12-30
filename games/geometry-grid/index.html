@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>幾何方格挑戰</title>
+    <link rel="manifest" href="../../manifest.json">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -54,12 +55,27 @@
             <input id="classCodeInput" type="text" inputmode="latin" autocomplete="off" maxlength="16" placeholder="例：701">
             <label for="seatNumberInput">座號</label>
             <input id="seatNumberInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="例：12">
+            <label for="topicSelect">練習題型</label>
+            <select id="topicSelect">
+              <option value="all">綜合題型</option>
+              <option value="area">只練面積</option>
+              <option value="perimeter">只練周長</option>
+              <option value="coordinate">只練座標</option>
+            </select>
+          </section>
+
+          <section id="reviewPanel" class="records-card" aria-label="錯題回顧" hidden>
+            <h2>本局錯題回顧</h2>
+            <ol id="reviewList" class="records-list"></ol>
           </section>
 
           <section class="records-card" aria-label="本機成績紀錄">
             <div class="records-heading">
               <h2>最近成績</h2>
-              <button id="exportRecordsButton" class="export-button" type="button">匯出 CSV</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="resyncButton" class="export-button" type="button">重新同步</button>
+                <button id="exportRecordsButton" class="export-button" type="button">匯出 CSV</button>
+              </div>
             </div>
             <p id="recordsStatus" class="records-status">完成一回合後會在這裡留下最近成績。</p>
             <ol id="recordsList" class="records-list"></ol>

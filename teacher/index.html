@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>教師成績總覽</title>
+    <link rel="manifest" href="../manifest.json">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -43,7 +44,44 @@
         <button id="exportButton" type="button" class="secondary">匯出 CSV</button>
       </section>
 
-      <p id="status" class="status">登入後可以查看雲端成績。</p>
+      <section id="shareBar" class="share-bar" aria-label="班級預填連結" hidden>
+        <span id="shareLabel" class="share-label">班級預填連結</span>
+        <div class="share-actions">
+          <button id="copyFractionLink" type="button" class="secondary">複製分數跑者連結</button>
+          <button id="copyIntegerLink" type="button" class="secondary">複製整數對戰連結</button>
+          <button id="copyGeometryLink" type="button" class="secondary">複製幾何方格連結</button>
+        </div>
+      </section>
+
+      <section id="summaryCards" class="summary-grid" aria-label="班級摘要統計" hidden>
+        <article class="summary-card">
+          <span>總筆數</span>
+          <strong id="summaryTotal">0</strong>
+        </article>
+        <article class="summary-card">
+          <span>已完成座號數</span>
+          <strong id="summarySeats">0</strong>
+        </article>
+        <article class="summary-card">
+          <span>平均分數</span>
+          <strong id="summaryAvgScore">0</strong>
+        </article>
+        <article class="summary-card">
+          <span>平均正確率／最高連勝</span>
+          <strong id="summaryPerformance">—</strong>
+        </article>
+      </section>
+
+      <div class="toolbar">
+        <p id="status" class="status">登入後可以查看雲端成績。</p>
+        <label class="sort-control" for="sortSelect">
+          排序
+          <select id="sortSelect">
+            <option value="newest">最新時間</option>
+            <option value="seat">依座號</option>
+          </select>
+        </label>
+      </div>
 
       <section class="table-wrap" aria-label="成績表">
         <table>
@@ -54,6 +92,10 @@
               <th>座號</th>
               <th>分數</th>
               <th>表現</th>
+              <th>題型／難度</th>
+              <th>細節</th>
+              <th>作答／答對</th>
+              <th>結果</th>
               <th>完成時間</th>
             </tr>
           </thead>

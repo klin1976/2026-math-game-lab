@@ -60,3 +60,33 @@ test("產生的題目包含題型、題幹、答案與選項", () => {
   assert.ok(question.options.length >= 3);
   assert.ok(question.options.some((option) => option.value === question.answer));
 });
+
+test("約分題詳解使用實際最大公因數且選項固定四個不重複", () => {
+  for (let i = 0; i < 40; i += 1) {
+    const q = generateQuestion("simplify");
+    assert.equal(q.options.length, 4);
+    assert.equal(new Set(q.options.map((o) => o.value)).size, 4);
+    const match = q.prompt.match(/^(\d+)\/(\d+)/);
+    const answerMatch = q.answer.match(/^(\d+)\/(\d+)$/);
+    assert.ok(match && answerMatch);
+    const actualDivisor = Number(match[1]) / Number(answerMatch[1]);
+    assert.ok(Number.isInteger(actualDivisor) && actualDivisor >= 2);
+    assert.ok(q.explanation.includes(String(actualDivisor)));
+  }
+});
+
+test("同分母與異分母題型特徵正確且固定四個選項", () => {
+  for (let i = 0; i < 40; i += 1) {
+    const same = generateQuestion("sameDenominator");
+    const sameMatch = same.prompt.match(/^\d+\/(\d+)\s+[+-]\s+\d+\/(\d+)/);
+    assert.ok(sameMatch, same.prompt);
+    assert.equal(sameMatch[1], sameMatch[2]);
+    assert.equal(same.options.length, 4);
+
+    const diff = generateQuestion("differentDenominator");
+    const diffMatch = diff.prompt.match(/^\d+\/(\d+)\s+[+-]\s+\d+\/(\d+)/);
+    assert.ok(diffMatch, diff.prompt);
+    assert.notEqual(diffMatch[1], diffMatch[2]);
+    assert.equal(diff.options.length, 4);
+  }
+});

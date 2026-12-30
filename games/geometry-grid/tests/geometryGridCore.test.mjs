@@ -68,3 +68,19 @@ test("答案格式會在有單位時加上單位", () => {
   assert.equal(formatAnswer(12, "格長"), "12 格長");
   assert.equal(formatAnswer("(2, 3)", ""), "(2, 3)");
 });
+
+test("幾何方格支援依題型篩選並提供詳解與提示資訊", () => {
+  const areaRound = createRound(1, Math.random, "area");
+  const perimeterRound = createRound(2, Math.random, "perimeter");
+  const coordRound = createRound(1, Math.random, "coordinate");
+
+  assert.equal(areaRound.topic, "面積");
+  assert.equal(areaRound.hintType, "dimensions");
+  assert.ok(areaRound.explanation.includes("×"));
+
+  assert.equal(perimeterRound.topic, "周長");
+  assert.equal(perimeterRound.hintType, "dimensions");
+
+  assert.equal(coordRound.topic, "座標");
+  assert.ok(coordRound.targetPoint);
+});

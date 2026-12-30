@@ -1,44 +1,65 @@
 export const GRID_SIZE = 10;
 
+export const TOPIC_FILTERS = Object.freeze({
+  all: "綜合題型",
+  area: "面積",
+  perimeter: "周長",
+  coordinate: "座標",
+});
+
 const TOPICS = [
   {
     id: "area",
+    group: "area",
     label: "面積",
     makeQuestion: (rect) => ({
       topic: "面積",
-      text: `藍色長方形的面積是多少平方格？`,
+      hintType: "dimensions",
+      text: "藍色長方形的面積是多少平方格？",
       answer: rect.width * rect.height,
       unit: "平方格",
+      explanation: `長 ${rect.width} × 寬 ${rect.height} = ${rect.width * rect.height} 平方格。`,
     }),
   },
   {
     id: "perimeter",
+    group: "perimeter",
     label: "周長",
     makeQuestion: (rect) => ({
       topic: "周長",
-      text: `藍色長方形的周長是多少格長？`,
+      hintType: "dimensions",
+      text: "藍色長方形的周長是多少格長？",
       answer: 2 * (rect.width + rect.height),
       unit: "格長",
+      explanation: `(${rect.width} + ${rect.height}) × 2 = ${2 * (rect.width + rect.height)} 格長。`,
     }),
   },
   {
     id: "topRight",
+    group: "coordinate",
     label: "座標",
     makeQuestion: (rect) => ({
       topic: "座標",
-      text: `藍色長方形右上角的座標是哪一個？`,
+      hintType: "topRight",
+      targetPoint: { x: rect.x + rect.width, y: rect.y + rect.height },
+      text: "藍色長方形右上角的座標是哪一個？",
       answer: `(${rect.x + rect.width}, ${rect.y + rect.height})`,
       unit: "",
+      explanation: `左下角 (${rect.x}, ${rect.y}) 向右 ${rect.width}、向上 ${rect.height}，右上角是 (${rect.x + rect.width}, ${rect.y + rect.height})。`,
     }),
   },
   {
     id: "bottomLeft",
+    group: "coordinate",
     label: "座標",
     makeQuestion: (rect) => ({
       topic: "座標",
-      text: `藍色長方形左下角的座標是哪一個？`,
+      hintType: "bottomLeft",
+      targetPoint: { x: rect.x, y: rect.y },
+      text: "藍色長方形左下角的座標是哪一個？",
       answer: `(${rect.x}, ${rect.y})`,
       unit: "",
+      explanation: `左下角對準橫軸 x = ${rect.x}、縱軸 y = ${rect.y}，座標為 (${rect.x}, ${rect.y})。`,
     }),
   },
 ];
@@ -87,15 +108,22 @@ export function makeChoices(answer, unit, random = Math.random) {
   return shuffle([...choices], random);
 }
 
-export function createRound(roundNumber = 1, random = Math.random) {
+export function createRound(roundNumber = 1, random = Math.random, topicFilter = "all") {
   const rect = createRectangle(random);
-  const topic = TOPICS[(roundNumber - 1) % TOPICS.length];
+  const pool = topicFilter && topicFilter !== "all"
+    ? TOPICS.filter((item) => item.group === topicFilter)
+    : TOPICS;
+  const usablePool = pool.length ? pool : TOPICS;
+  const topic = usablePool[(roundNumber - 1) % usablePool.length];
   const question = topic.makeQuestion(rect);
   return {
     roundNumber,
     rect,
     topic: question.topic,
+    hintType: question.hintType,
+    targetPoint: question.targetPoint ?? null,
     questionText: question.text,
+    explanation: question.explanation,
     answerText: formatAnswer(question.answer, question.unit),
     choices: makeChoices(question.answer, question.unit, random),
   };

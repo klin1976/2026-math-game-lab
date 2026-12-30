@@ -93,14 +93,54 @@ function shuffle(items, random) {
   return result;
 }
 
-function uniqueOptions(options) {
+function ensureFourFractionOptions(answerFraction, candidates, random) {
   const seen = new Set();
-  return options.filter((option) => {
-    const key = option.value;
+  const options = [];
+
+  const pushOption = (fraction) => {
+    if (!fraction || fraction.denominator <= 0 || fraction.numerator < 0) return false;
+    const reduced = makeFraction(fraction.numerator, fraction.denominator);
+    const key = formatFraction(reduced);
     if (seen.has(key)) return false;
     seen.add(key);
+    options.push({ value: key, label: key });
     return true;
-  });
+  };
+
+  pushOption(answerFraction);
+  for (const candidate of candidates) {
+    if (options.length >= 4) break;
+    pushOption(candidate);
+  }
+
+  const fallbackOffsets = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [2, 1],
+    [1, 2],
+    [2, 0],
+    [3, 1],
+    [1, 3],
+  ];
+  let step = 0;
+  while (options.length < 4 && step < fallbackOffsets.length) {
+    const [dn, dd] = fallbackOffsets[step];
+    const nextN = Math.max(1, answerFraction.numerator + dn);
+    const nextD = Math.max(2, answerFraction.denominator + dd);
+    pushOption({ numerator: nextN, denominator: nextD });
+    step += 1;
+  }
+
+  while (options.length < 4) {
+    const nextN = answerFraction.numerator + options.length;
+    const nextD = answerFraction.denominator + randomInt(1, 5, random);
+    pushOption({ numerator: nextN, denominator: nextD });
+  }
+
+  return options;
 }
 
 function buildQuestion({ mode, prompt, answer, options, explanation }) {
@@ -132,60 +172,96 @@ export function generateCompareQuestion(random = Math.random) {
 }
 
 export function generateSimplifyQuestion(random = Math.random) {
-  const baseNumerator = randomInt(1, 8, random);
-  const baseDenominator = randomInt(baseNumerator + 1, 12, random);
+  let baseNumerator = randomInt(1, 8, random);
+  let baseDenominator = randomInt(baseNumerator + 1, 12, random);
+  while (gcd(baseNumerator, baseDenominator) !== 1) {
+    baseNumerator = randomInt(1, 8, random);
+    baseDenominator = randomInt(baseNumerator + 1, 12, random);
+  }
+
   const multiplier = randomInt(2, 6, random);
   const unsimplified = {
     numerator: baseNumerator * multiplier,
     denominator: baseDenominator * multiplier,
   };
   const answerFraction = makeFraction(unsimplified.numerator, unsimplified.denominator);
+  const actualDivisor = Math.round(unsimplified.numerator / answerFraction.numerator);
   const answer = formatFraction(answerFraction);
-  const options = uniqueOptions([
-    { value: answer, label: answer },
-    { value: formatFraction(makeFraction(baseNumerator + 1, baseDenominator)), label: formatFraction(makeFraction(baseNumerator + 1, baseDenominator)) },
-    { value: formatFraction(makeFraction(baseNumerator, baseDenominator + 1)), label: formatFraction(makeFraction(baseNumerator, baseDenominator + 1)) },
-    { value: formatFraction(makeFraction(unsimplified.numerator, unsimplified.denominator - multiplier)), label: formatFraction(makeFraction(unsimplified.numerator, unsimplified.denominator - multiplier)) },
-  ]);
+  const options = ensureFourFractionOptions(answerFraction, [
+    { numerator: answerFraction.numerator + 1, denominator: answerFraction.denominator },
+    { numerator: answerFraction.numerator, denominator: answerFraction.denominator + 1 },
+    { numerator: unsimplified.numerator, denominator: Math.max(2, unsimplified.denominator - actualDivisor) },
+    { numerator: Math.max(1, answerFraction.numerator - 1), denominator: answerFraction.denominator },
+  ], random);
 
   return buildQuestion({
     mode: "simplify",
     prompt: `${unsimplified.numerator}/${unsimplified.denominator} 約分後是多少？`,
     answer,
     options,
-    explanation: `分子分母同除以 ${multiplier}，得到 ${answer}。`,
+    explanation: `分子分母同除以最大公因數 ${actualDivisor}，得到 ${answer}。`,
   });
 }
 
 function generateAddSubtractQuestion(mode, random) {
   const sameDenominator = mode === "sameDenominator";
   const denominator = randomInt(4, 12, random);
-  const left = makeFraction(randomInt(1, denominator - 1, random), denominator);
-  const rightDenominator = sameDenominator ? denominator : randomInt(3, 10, random);
-  const right = makeFraction(randomInt(1, rightDenominator - 1, random), rightDenominator);
+  const leftRaw = { numerator: randomInt(1, denominator - 1, random), denominator };
+
+  let rightRaw;
+  if (sameDenominator) {
+    rightRaw = { numerator: randomInt(1, denominator - 1, random), denominator };
+  } else {
+    let rightDenominator = randomInt(3, 10, random);
+    let attempts = 0;
+    while (
+      attempts < 20
+      && (rightDenominator === denominator
+        || makeFraction(leftRaw.numerator, denominator).denominator
+        === makeFraction(randomInt(1, rightDenominator - 1, random), rightDenominator).denominator)
+    ) {
+      rightDenominator = randomInt(3, 10, random);
+      attempts += 1;
+    }
+    if (rightDenominator === denominator) {
+      rightDenominator = denominator === 4 ? 5 : denominator - 1;
+    }
+    let rightNumerator = randomInt(1, rightDenominator - 1, random);
+    if (makeFraction(rightNumerator, rightDenominator).denominator === makeFraction(leftRaw.numerator, denominator).denominator) {
+      rightDenominator = rightDenominator === 3 ? 5 : rightDenominator + 1;
+      if (rightDenominator === denominator) rightDenominator += 1;
+      rightNumerator = 1;
+    }
+    rightRaw = { numerator: rightNumerator, denominator: rightDenominator };
+  }
+
   const useAddition = random() >= 0.45;
-  const shouldSwap = !useAddition && compareFractions(left, right) < 0;
-  const first = shouldSwap ? right : left;
-  const second = shouldSwap ? left : right;
+  const shouldSwap = !useAddition && compareFractions(leftRaw, rightRaw) < 0;
+  const first = shouldSwap ? rightRaw : leftRaw;
+  const second = shouldSwap ? leftRaw : rightRaw;
   const answerFraction = useAddition
     ? addFractions(first, second)
     : subtractFractions(first, second);
   const answer = formatFraction(answerFraction);
   const symbol = useAddition ? "+" : "-";
-  const prompt = `${formatFraction(first)} ${symbol} ${formatFraction(second)} = □`;
-  const options = uniqueOptions([
-    { value: answer, label: answer },
-    { value: formatFraction(makeFraction(answerFraction.numerator + 1, answerFraction.denominator)), label: formatFraction(makeFraction(answerFraction.numerator + 1, answerFraction.denominator)) },
-    { value: formatFraction(makeFraction(Math.max(1, answerFraction.numerator), answerFraction.denominator + 1)), label: formatFraction(makeFraction(Math.max(1, answerFraction.numerator), answerFraction.denominator + 1)) },
-    { value: formatFraction(makeFraction(first.numerator + second.numerator, first.denominator + second.denominator)), label: formatFraction(makeFraction(first.numerator + second.numerator, first.denominator + second.denominator)) },
-  ]);
+  const prompt = `${first.numerator}/${first.denominator} ${symbol} ${second.numerator}/${second.denominator} = □`;
+  const options = ensureFourFractionOptions(answerFraction, [
+    { numerator: answerFraction.numerator + 1, denominator: answerFraction.denominator },
+    { numerator: Math.max(1, answerFraction.numerator), denominator: answerFraction.denominator + 1 },
+    { numerator: first.numerator + second.numerator, denominator: first.denominator + second.denominator },
+    { numerator: Math.max(1, Math.abs(first.numerator - second.numerator)), denominator: first.denominator + second.denominator },
+  ], random);
+
+  const explanation = sameDenominator
+    ? `分母都是 ${first.denominator}，分子直接${useAddition ? "相加" : "相減"}後約分，結果是 ${answer}。`
+    : `先將分母 ${first.denominator} 與 ${second.denominator} 通分，再計算並約分，結果是 ${answer}。`;
 
   return buildQuestion({
     mode,
     prompt,
     answer,
     options,
-    explanation: `先通分或整理分母，再計算並約分，結果是 ${answer}。`,
+    explanation,
   });
 }
 

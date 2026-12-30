@@ -25,16 +25,14 @@ service cloud.firestore {
       return request.resource.data.schemaVersion == 1
         && request.resource.data.gameId in ['fraction-runner', 'integer-battle', 'geometry-grid']
         && request.resource.data.classCode is string
-        && request.resource.data.classCode.size() >= 1
-        && request.resource.data.classCode.size() <= 16
+        && request.resource.data.classCode.matches('^[A-Za-z0-9_-]{1,16}$')
         && request.resource.data.seatNumber is string
-        && request.resource.data.seatNumber.size() >= 1
-        && request.resource.data.seatNumber.size() <= 4
+        && request.resource.data.seatNumber.matches('^[A-Za-z0-9_-]{1,4}$')
         && request.resource.data.score is int
         && request.resource.data.score >= 0
         && request.resource.data.score <= 100000
         && request.resource.data.finishedAtIso is string
-        && request.resource.data.finishedAtIso.size() <= 32
+        && request.resource.data.finishedAtIso.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$')
         && request.resource.data.createdAt == request.time
         && request.resource.data.source == 'github-pages'
         && request.resource.data.details is map;
@@ -42,7 +40,7 @@ service cloud.firestore {
 
     function validFractionDetails() {
       return request.resource.data.details.keys().hasOnly(['mode', 'roundSeconds', 'bestStreak'])
-        && request.resource.data.details.mode is string
+        && request.resource.data.details.mode in ['mixed', 'compare', 'simplify', 'sameDenominator', 'differentDenominator']
         && request.resource.data.details.roundSeconds in [30, 60, 90]
         && request.resource.data.details.bestStreak is int
         && request.resource.data.details.bestStreak >= 0
@@ -61,6 +59,7 @@ service cloud.firestore {
       ])
         && request.resource.data.details.level in ['easy', 'normal', 'boss']
         && request.resource.data.details.operations is string
+        && request.resource.data.details.operations.size() >= 1
         && request.resource.data.details.operations.size() <= 32
         && request.resource.data.details.totalRounds in [5, 10, 15, 20]
         && request.resource.data.details.correct is int
@@ -68,6 +67,7 @@ service cloud.firestore {
         && request.resource.data.details.answered is int
         && request.resource.data.details.answered >= 0
         && request.resource.data.details.answered <= request.resource.data.details.totalRounds
+        && request.resource.data.details.correct <= request.resource.data.details.answered
         && request.resource.data.details.accuracy is int
         && request.resource.data.details.accuracy >= 0
         && request.resource.data.details.accuracy <= 100
@@ -93,8 +93,14 @@ service cloud.firestore {
         && request.resource.data.details.topicCounts is map
         && request.resource.data.details.topicCounts.keys().hasOnly(['area', 'perimeter', 'coordinate'])
         && request.resource.data.details.topicCounts.area is int
+        && request.resource.data.details.topicCounts.area >= 0
         && request.resource.data.details.topicCounts.perimeter is int
-        && request.resource.data.details.topicCounts.coordinate is int;
+        && request.resource.data.details.topicCounts.perimeter >= 0
+        && request.resource.data.details.topicCounts.coordinate is int
+        && request.resource.data.details.topicCounts.coordinate >= 0
+        && request.resource.data.details.topicCounts.area
+          + request.resource.data.details.topicCounts.perimeter
+          + request.resource.data.details.topicCounts.coordinate == 10;
     }
 
     function hasValidGameDetails() {

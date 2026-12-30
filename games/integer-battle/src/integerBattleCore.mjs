@@ -51,22 +51,32 @@ export function sanitizeOperations(operations = ["add", "subtract"]) {
   return clean.length ? clean : ["add"];
 }
 
-export function makeQuestion(state, rng = Math.random) {
+export function makeQuestion(state, rng = Math.random, previousText = "") {
   const level = LEVELS[state.level] ?? LEVELS.easy;
   const operationKey = pick(state.operations, rng);
   const operation = OPERATIONS[operationKey];
-  const a = randomInt(level.min, level.max, rng);
-  const b = randomInt(level.min, level.max, rng);
-  const answer = operation.solve(a, b);
 
+  let a = randomInt(level.min, level.max, rng);
+  let b = randomInt(level.min, level.max, rng);
+  let text = `${formatInteger(a)} ${operation.symbol} ${formatInteger(b)}`;
+
+  let attempts = 0;
+  while (previousText && text === previousText && attempts < 10) {
+    a = randomInt(level.min, level.max, rng);
+    b = randomInt(level.min, level.max, rng);
+    text = `${formatInteger(a)} ${operation.symbol} ${formatInteger(b)}`;
+    attempts += 1;
+  }
+
+  const answer = operation.solve(a, b);
   return {
     a,
     b,
     operation: operationKey,
     symbol: operation.symbol,
     answer,
-    text: `${formatInteger(a)} ${operation.symbol} ${formatInteger(b)}`,
-    choices: buildChoices(answer, level, rng),
+    text,
+    choices: buildChoices(a, b, operationKey, answer, level, rng),
   };
 }
 
@@ -115,11 +125,28 @@ export function getBattleResult({ defeatedRival, defeatedPlayer, correct, answer
   return correct / Math.max(1, answered) >= 0.7 ? "victory" : "defeat";
 }
 
-function buildChoices(answer, level, rng) {
+function buildChoices(a, b, operationKey, answer, level, rng) {
   const choices = new Set([answer]);
+  const misconceptionCandidates = [];
+
+  if (answer !== 0) {
+    misconceptionCandidates.push(-answer);
+  }
+  if (operationKey === "add") {
+    misconceptionCandidates.push(a - b, -a + b, -a - b);
+  } else if (operationKey === "subtract") {
+    misconceptionCandidates.push(a + b, b - a, -a - b);
+  } else if (operationKey === "multiply") {
+    misconceptionCandidates.push(answer + a, answer - b, a + b);
+  }
+
+  for (const candidate of shuffle(misconceptionCandidates, rng)) {
+    if (choices.size >= 4) break;
+    if (Number.isInteger(candidate)) choices.add(candidate);
+  }
+
   const spread = Math.max(6, Math.round((level.max - level.min) / 2));
   const offsets = [-10, -5, -3, -2, -1, 1, 2, 3, 5, 10];
-
   while (choices.size < 4) {
     const nearby = answer + pick(offsets, rng);
     const randomNearby = answer + randomInt(-spread, spread, rng);

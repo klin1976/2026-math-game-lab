@@ -1,9 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>分數跑者</title>
+    <link rel="manifest" href="../../manifest.json" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -81,8 +82,18 @@
       <section class="answers" id="answers" aria-label="答案選項"></section>
 
       <section class="feedback-panel" aria-label="作答回饋">
-        <p id="feedback">選對答案，跑者就會往終點前進。</p>
+        <p id="feedback">選對答案，跑者就會往終點前進。（支援鍵盤 1–4 選答、Enter 開始）</p>
         <p id="explanation"></p>
+      </section>
+
+      <section id="reviewPanel" class="records-panel" aria-label="錯題回顧" hidden>
+        <div class="records-heading">
+          <div>
+            <p class="eyebrow">復盤</p>
+            <h2>本局錯題回顧</h2>
+          </div>
+        </div>
+        <ol id="reviewList" class="records-list"></ol>
       </section>
 
       <section class="records-panel" aria-label="本機成績記錄">
@@ -91,7 +102,10 @@
             <p class="eyebrow">本機紀錄</p>
             <h2>最近成績</h2>
           </div>
-          <button id="exportRecordsButton" type="button" class="secondary">匯出 CSV</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="resyncButton" type="button" class="secondary">重新同步</button>
+            <button id="exportRecordsButton" type="button" class="secondary">匯出 CSV</button>
+          </div>
         </div>
         <p id="recordsStatus" class="records-status">完成一回合後會在這裡留下紀錄。</p>
         <ol id="recordsList" class="records-list"></ol>

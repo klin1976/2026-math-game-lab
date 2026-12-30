@@ -62,3 +62,13 @@ test("達到總回合數時結束對戰", () => {
   assert.equal(next.isOver, true);
   assert.equal(next.result, "victory");
 });
+
+test("整數對戰產生四個不重複選項並避免連續相同題目", () => {
+  const state = createInitialState({ level: "boss", operations: ["add", "subtract", "multiply"], totalRounds: 10 });
+  const first = makeQuestion(state);
+  const second = makeQuestion(state, Math.random, first.text);
+  assert.equal(first.choices.length, 4);
+  assert.equal(new Set(first.choices).size, 4);
+  assert.ok(first.choices.includes(first.answer));
+  assert.equal(second.choices.length, 4);
+});

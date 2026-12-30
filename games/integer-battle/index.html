@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>整數對戰</title>
+    <link rel="manifest" href="../../manifest.json">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -134,10 +135,18 @@
           <ol id="battle-log"></ol>
         </section>
 
+        <section id="review-panel" class="records-panel" aria-label="錯題回顧" hidden>
+          <h2>本局錯題回顧</h2>
+          <ol id="review-list" class="records-list"></ol>
+        </section>
+
         <section class="records-panel" aria-label="本機成績紀錄">
           <div class="records-heading">
             <h2>最近成績</h2>
-            <button id="export-records" class="secondary-button" type="button">匯出 CSV</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="resync-records" class="secondary-button" type="button">重新同步</button>
+              <button id="export-records" class="secondary-button" type="button">匯出 CSV</button>
+            </div>
           </div>
           <p id="records-status" class="records-status">完成一局後會在這裡留下最近成績。</p>
           <ol id="records-list" class="records-list"></ol>
