@@ -13,7 +13,7 @@ const classCode = "EM-701";
 const teacherEmail = "teacher@example.test";
 const rounds = { totalRounds: 10, correct: 7, answered: 10, accuracy: 70 };
 const results = [
-  { gameId: "fraction-runner", score: 40, mode: "mixed", roundSeconds: 30, bestStreak: 3 },
+  { gameId: "fraction-runner", score: 40, mode: "mixed", roundSeconds: 30, bestStreak: 3, correct: 6, answered: 7 },
   { gameId: "integer-battle", score: 700, level: "normal", operations: "add", result: "victory", ...rounds },
   { gameId: "geometry-grid", score: 70, topicCounts: { area: 3, perimeter: 3, coordinate: 4 }, ...rounds },
 ];

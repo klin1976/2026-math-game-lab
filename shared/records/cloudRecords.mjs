@@ -158,6 +158,7 @@ export function formatRecordFields(record) {
   if (gameId === "fraction-runner") {
     modeOrLevel = FRACTION_MODE_LABELS[details.mode] ?? details.mode ?? "";
     detailText = `${details.roundSeconds ?? 60} 秒`;
+    roundStats = details.answered > 0 ? `${details.correct ?? 0}/${details.answered}` : "";
     resultLabel = `連勝 ${details.bestStreak ?? 0}`;
   } else if (gameId === "integer-battle") {
     modeOrLevel = INTEGER_LEVEL_LABELS[details.level] ?? details.level ?? "";
@@ -198,7 +199,9 @@ export function formatOperationsLabel(operations) {
 export function getPerformanceText(record) {
   const details = record?.details ?? {};
   if (record?.gameId === "fraction-runner") {
-    return `最高連勝 ${details.bestStreak ?? 0}`;
+    return details.answered > 0
+      ? `正確率 ${details.accuracy ?? 0}%，最高連勝 ${details.bestStreak ?? 0}`
+      : `最高連勝 ${details.bestStreak ?? 0}`;
   }
   if (record?.gameId === "integer-battle" || record?.gameId === "geometry-grid") {
     return `正確率 ${details.accuracy ?? 0}%`;
@@ -217,7 +220,8 @@ export function computeClassSummary(records = []) {
     : 0;
 
   const accuracyValues = list
-    .filter((r) => r.gameId === "integer-battle" || r.gameId === "geometry-grid")
+    .filter((r) => r.gameId === "integer-battle" || r.gameId === "geometry-grid"
+      || (r.gameId === "fraction-runner" && r.details?.answered > 0))
     .map((r) => Number(r.details?.accuracy))
     .filter((v) => Number.isFinite(v));
   const avgAccuracy = accuracyValues.length
@@ -261,10 +265,15 @@ function normalizeDetails(gameId, record) {
   if (gameId === "fraction-runner") {
     const rawMode = normalizeText(record.mode);
     const mode = Object.hasOwn(FRACTION_MODE_LABELS, rawMode) ? rawMode : "mixed";
+    const answered = normalizeNonNegativeInteger(record.answered);
+    const correct = Math.min(answered, normalizeNonNegativeInteger(record.correct));
     return {
       mode,
       roundSeconds: normalizePositiveInteger(record.roundSeconds, 60),
       bestStreak: normalizeNonNegativeInteger(record.bestStreak),
+      correct,
+      answered,
+      accuracy: answered ? Math.round((correct / answered) * 100) : 0,
     };
   }
 

@@ -75,12 +75,47 @@ test("CSV 表頭與資料欄位順序固定，中文與逗號能正確處理", (
     roundSeconds: 90,
     score: 36,
     bestStreak: 4,
+    correct: 6,
+    answered: 7,
   }, new Date("2026-06-14T06:30:00.000Z"));
 
   const csv = recordsToCsv([record]);
   assert.equal(
     csv,
-    "遊戲,班級代碼,座號,題型,回合秒數,分數,最高連勝,完成時間\r\n"
-      + "fraction-runner,\"七年一班,甲\",08,simplify,90,36,4,2026-06-14T06:30:00.000Z",
+    "遊戲,班級代碼,座號,題型,回合秒數,分數,最高連勝,答對題數,作答題數,正確率,完成時間\r\n"
+      + "fraction-runner,\"七年一班,甲\",08,simplify,90,36,4,6,7,86,2026-06-14T06:30:00.000Z",
   );
+});
+
+test("正確率由答對與作答題數計算，不採用傳入值", () => {
+  const record = createRecord({
+    classCode: "QA261230",
+    seatNumber: "98",
+    mode: "mixed",
+    roundSeconds: 60,
+    score: 90,
+    bestStreak: 6,
+    correct: 6,
+    answered: 7,
+    accuracy: 90,
+  });
+
+  assert.equal(record.accuracy, 86);
+});
+
+test("舊版紀錄沒有正確率欄位仍可讀取", () => {
+  const storage = createStorage({
+    [STORAGE_KEY]: JSON.stringify([{
+      gameId: "fraction-runner",
+      classCode: "701",
+      seatNumber: "1",
+      mode: "mixed",
+      roundSeconds: 60,
+      score: 50,
+      bestStreak: 3,
+      finishedAt: "2026-06-14T06:00:00.000Z",
+    }]),
+  });
+
+  assert.equal(loadRecords(storage).length, 1);
 });

@@ -22,6 +22,9 @@ test("分數跑者紀錄轉成 Firestore payload 並統一大寫 classCode", () 
     roundSeconds: 30,
     score: 90,
     bestStreak: 6,
+    correct: 6,
+    answered: 7,
+    accuracy: 90,
     finishedAt: "2026-06-15T02:49:00.000Z",
   }, "SERVER_TIME");
 
@@ -29,7 +32,9 @@ test("分數跑者紀錄轉成 Firestore payload 並統一大寫 classCode", () 
   assert.equal(payload.classCode, "701A");
   assert.equal(payload.seatNumber, "3");
   assert.equal(payload.createdAt, "SERVER_TIME");
-  assert.deepEqual(payload.details, { mode: "mixed", roundSeconds: 30, bestStreak: 6 });
+  assert.deepEqual(payload.details, {
+    mode: "mixed", roundSeconds: 30, bestStreak: 6, correct: 6, answered: 7, accuracy: 86,
+  });
 });
 
 test("整數對戰紀錄保留正確率與結果", () => {
@@ -113,7 +118,7 @@ test("CSV 防範公式注入", () => {
 
 test("班級摘要統計計算總筆數、不重複座號與平均表現", () => {
   const summary = computeClassSummary([
-    { gameId: "fraction-runner", classCode: "701A", seatNumber: "1", score: 80, details: { bestStreak: 5 } },
+    { gameId: "fraction-runner", classCode: "701A", seatNumber: "1", score: 80, details: { bestStreak: 5, correct: 4, answered: 5, accuracy: 80 } },
     { gameId: "integer-battle", classCode: "701a", seatNumber: "1", score: 100, details: { accuracy: 90 } },
     { gameId: "geometry-grid", classCode: "701A", seatNumber: "2", score: 60, details: { accuracy: 70 } },
   ]);

@@ -54,6 +54,8 @@ let currentQuestion = null;
 let playing = false;
 let roundSaved = false;
 let wrongItems = [];
+let answeredCount = 0;
+let correctCount = 0;
 let isSyncing = false;
 
 function clearPendingTimeout() {
@@ -118,7 +120,7 @@ function endRound() {
   saveRoundRecord();
   renderReview();
   questionType.textContent = "本回合結束";
-  questionText.textContent = `你得到 ${score} 分，最高連勝 ${bestStreak} 題。`;
+  questionText.textContent = `你得到 ${score} 分，答對 ${correctCount} / ${answeredCount} 題，正確率 ${getAccuracy()}%，最高連勝 ${bestStreak} 題。`;
   clearAnswers();
   setFeedback("按開始可以再跑一回合。", "換一種題型練習，看看能不能更快抵達終點。");
 }
@@ -146,6 +148,8 @@ function handleAnswer(button) {
 
   const selectedValue = button.dataset.value;
   const correct = isCorrectAnswer(currentQuestion, selectedValue);
+  answeredCount += 1;
+  if (correct) correctCount += 1;
   const answerButtons = [...answersEl.querySelectorAll("button")];
   for (const answerButton of answerButtons) {
     answerButton.disabled = true;
@@ -199,6 +203,8 @@ function resetGame() {
   bestStreak = 0;
   progress = 0;
   wrongItems = [];
+  answeredCount = 0;
+  correctCount = 0;
   timeLeft = getSelectedRoundSeconds();
   currentQuestion = null;
   playing = false;
@@ -232,6 +238,8 @@ function startGame() {
   bestStreak = 0;
   progress = 0;
   wrongItems = [];
+  answeredCount = 0;
+  correctCount = 0;
   timeLeft = getSelectedRoundSeconds();
   playing = true;
   roundSaved = false;
@@ -279,6 +287,8 @@ function saveRoundRecord() {
     roundSeconds: getSelectedRoundSeconds(),
     score,
     bestStreak,
+    correct: correctCount,
+    answered: answeredCount,
   });
 
   if (!record) return;
@@ -365,7 +375,8 @@ function renderRecords() {
     const finishedAt = document.createElement("time");
 
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
-    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分，最高連勝 ${record.bestStreak}${getCloudStatusText(record)}`;
+    const accuracyText = record.answered > 0 ? `，答對 ${record.correct} / ${record.answered} 題，正確率 ${record.accuracy}%` : "";
+    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分${accuracyText}，最高連勝 ${record.bestStreak}${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
     finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
@@ -386,6 +397,11 @@ function exportRecords() {
   const records = loadRecords();
   if (records.length === 0) return;
   downloadCsvFile(`分數跑者成績-${formatLocalDateKey()}.csv`, recordsToCsv(records));
+}
+
+function getAccuracy() {
+  if (!answeredCount) return 0;
+  return Math.round((correctCount / answeredCount) * 100);
 }
 
 function getModeLabel(mode) {

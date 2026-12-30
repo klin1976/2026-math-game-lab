@@ -39,12 +39,26 @@ service cloud.firestore {
     }
 
     function validFractionDetails() {
-      return request.resource.data.details.keys().hasOnly(['mode', 'roundSeconds', 'bestStreak'])
+      return request.resource.data.details.keys().hasOnly([
+          'mode', 'roundSeconds', 'bestStreak', 'correct', 'answered', 'accuracy'
+        ])
         && request.resource.data.details.mode in ['mixed', 'compare', 'simplify', 'sameDenominator', 'differentDenominator']
         && request.resource.data.details.roundSeconds in [30, 60, 90]
         && request.resource.data.details.bestStreak is int
         && request.resource.data.details.bestStreak >= 0
-        && request.resource.data.details.bestStreak <= 100;
+        && request.resource.data.details.bestStreak <= 100
+        && (!('answered' in request.resource.data.details)
+          || (request.resource.data.details.answered is int
+            && request.resource.data.details.answered >= 0
+            && request.resource.data.details.answered <= 200))
+        && (!('correct' in request.resource.data.details)
+          || (request.resource.data.details.correct is int
+            && request.resource.data.details.correct >= 0
+            && request.resource.data.details.correct <= request.resource.data.details.answered))
+        && (!('accuracy' in request.resource.data.details)
+          || (request.resource.data.details.accuracy is int
+            && request.resource.data.details.accuracy >= 0
+            && request.resource.data.details.accuracy <= 100));
     }
 
     function validIntegerDetails() {

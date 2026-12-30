@@ -22,6 +22,9 @@ const CSV_COLUMNS = Object.freeze([
   ["回合秒數", "roundSeconds"],
   ["分數", "score"],
   ["最高連勝", "bestStreak"],
+  ["答對題數", "correct"],
+  ["作答題數", "answered"],
+  ["正確率", "accuracy"],
   ["完成時間", "finishedAt"],
 ]);
 
@@ -41,6 +44,9 @@ export function createRecord(input, now = new Date()) {
     return null;
   }
 
+  const answered = normalizeNonNegativeInteger(input?.answered);
+  const correct = Math.min(answered, normalizeNonNegativeInteger(input?.correct));
+
   return {
     gameId: GAME_ID,
     classCode,
@@ -49,6 +55,9 @@ export function createRecord(input, now = new Date()) {
     roundSeconds: normalizePositiveInteger(input?.roundSeconds, 60),
     score: normalizeNonNegativeInteger(input?.score),
     bestStreak: normalizeNonNegativeInteger(input?.bestStreak),
+    correct,
+    answered,
+    accuracy: answered ? Math.round((correct / answered) * 100) : 0,
     finishedAt: toIsoString(now),
     cloudStatus: normalizeCloudStatus(input?.cloudStatus),
     cloudId: normalizeOptionalText(input?.cloudId),
@@ -68,6 +77,9 @@ function isRecord(record) {
     && Number.isInteger(record.roundSeconds)
     && Number.isInteger(record.score)
     && Number.isInteger(record.bestStreak)
+    && (record.correct === undefined || Number.isInteger(record.correct))
+    && (record.answered === undefined || Number.isInteger(record.answered))
+    && (record.accuracy === undefined || Number.isInteger(record.accuracy))
     && typeof record.finishedAt === "string"
     && (!record.cloudStatus || ["pending", "synced", "failed"].includes(record.cloudStatus))
     && (!record.cloudId || typeof record.cloudId === "string");
