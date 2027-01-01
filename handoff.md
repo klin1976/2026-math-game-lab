@@ -1,0 +1,85 @@
+# 2026-math-game-lab 待辦交接文件
+
+日期：2027-01-01（Asia/Taipei）
+分工（使用者指定）：Codex 出計畫（gpt-6.1-sol／medium）→ agy 實作（gemini-helium-medium／medium）→ 臭芋頭驗收退修（最多三輪）→ Codex 結案確認
+工作副本：`~/workspace/math-game-workflow/repo`（git init，baseline commit 5e0e20a，內容等同 main ef8ad84）
+邊界：只動工作副本；不部署；不改 firestore.rules；不改其他遊戲；不做本機多出的 next_steps 文件與 styles.css 修改；每段紀錄逐項對事實，不寫超出證據的敘述。
+流程調整（2027-01-01 使用者補充指定）：模型協作透過 GitHub，交接文件 handoff.md 放 repo 根目錄；建立分支 `feat/geometry-next-button-cockpit`（從 main ef8ad84），每階段 commit 並 push 到該分支；最後開 PR（base main），停在 PR 不合併、不部署，等使用者拍板。
+
+## 任務（只做這三項）
+
+1. **幾何方格挑戰「下一題」按鈕全程停用修復**：2026-12-30 QA 發現按鈕停用但自動跳題可用。先查程式碼找根因（`games/geometry-grid/`），最小修復，不改其他遊戲行為；補聚焦測試或驗證紀錄。
+2. **補記 `docs/PROJECT_COCKPIT.md`**：加入 2026-12-30 驗證段落與最近紀錄，`updated` 改 2027-01-01。事實如下（不得誇大）：
+   - 27 檔更新推送 d7a9402；workflow 78897db（先跑測試通過才打包公開靜態檔部署 Pages，內部檔未公開，`/firestore.rules` 回 404）
+   - 三款 QA（虛構班級 QA261230／座號 98、每款故意答錯 1 題）：整數對戰 805 分、7/8、正確率 88%；幾何方格挑戰 90 分、9/10、90%；分數跑者 90 分、實際 6/7；錯題回顧與雲端同步正常；幾何「下一題」按鈕全程停用但自動跳題可用；離線補傳未測
+   - 分數跑者原本未記錄作答／答對題數與正確率；修復後測試 46/46、推送 ef8ad84；使用者部署新版 Firestore rules（released rules）；正式站 QA 136 分、答對 8/9、正確率 89%、最高連勝 8、同步正常
+   - 教師總覽篩選 QA261230 共 4 筆與預期相符；摘要平均分數 280、平均正確率 89%、最高連勝 8；CSV 表頭與 4 列逐筆一致
+   - Firestore Rules Emulator：Muse VM 多輪嘗試（Java 21 JRE/JDK、Java 25、firebase-tools 14.10.1 與最新版、Node 22/24、移除 proxy）皆在 loadFirestoreRules 回 http2 exception，6 項未真正執行，判定 VM Emulator 環境問題；**待使用者 Windows 本機重跑，尚未通過**——cockpit 必須誠實標待驗證，不可寫已通過
+   - 本機 git 超長路徑坑（Google 雲端硬碟深層路徑加 Codex checkpoint 參照，Filename too long）與 `subst X:` 短路徑映射解法可簡記
+3. **離線補傳評估**：只評估現有程式碼與測試是否已覆蓋；已有覆蓋註明證據；若無且可用聚焦單元測試補上則補；否則列為未測，不硬做。
+
+## 驗收標準（臭芋頭驗收，硬證據）
+
+- `git diff` 逐檔檢查，變更只在任務範圍內
+- `npm test`（repo 根目錄）全數通過，數字寫入驗收紀錄
+- 幾何修復有聚焦測試或可重現驗證，根因說明對得上程式碼
+- cockpit 內容逐項對上方事實，Emulator 標待驗證、未寫已通過，`updated: 2027-01-01`
+- 離線補傳結論有程式碼／測試證據，或誠實列未測
+- 不合格退回 agy 修，最多三輪
+
+## Codex 計畫
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 47 秒，5,607 tokens。限制：Codex 讀檔工具無法啟動（code-mode host 缺失），未能讀取 handoff.md 或查核 repo 現況，計畫依任務摘要制定，根因與既有測試覆蓋均標待確認，不宣稱已驗證。計畫要點：
+
+- **開工前**：agy 先讀 handoff.md、適用的 AGENTS.md、docs/PROJECT_COCKPIT.md、games/geometry-grid/、shared/records/ 與各遊戲 tests/；記錄分支與既有未提交變更；不 commit／push／部署。Obsidian 筆記同步不在本次範圍，列待辦。
+- **任務一（按鈕修復）**：根因假設為按鈕初始停用後缺少解除停用的狀態更新，或啟用條件與實際遊戲狀態不一致，待程式確認。從按鈕 HTML、disabled 指派、事件綁定與狀態更新函式追蹤開始／答對／答錯／換題／結束流程；對照自動跳題路徑是否同入口、計時器是否可能重複觸發。改法：在既有狀態更新位置修正啟用條件或遺漏呼叫，最小變更；保留自動跳題，手動點擊與待執行自動跳題衝突時沿用現有取消機制，必要時補最小防重入；不可直接移除所有停用條件。測試：應可操作狀態下按鈕可用、點擊只前進一題、需停用狀態仍停用、自動跳題仍可用、手動換題後不被舊計時器再次換題；單元測試無法涵蓋 DOM 時補可重現驗證紀錄。
+- **任務二（離線補傳評估）**：先盤點不預設缺陷。讀 shared/records/ 暫存／補傳觸發／成功移除／失敗保留流程與各遊戲接入方式；搜尋測試逐項對照實際斷言（測試名稱或模擬呼叫本身不算覆蓋證據）。已覆蓋記錄測試檔路徑、案例名稱、驗證行為與執行結果；缺覆蓋且可 mock 隔離者補聚焦單元測試（失敗保留、恢復補傳、成功移除；重複／併發依程式契約評估）；需大幅重構或外部環境者明列未測。明確區分 mock 單元測試、瀏覽器離線驗證與 Emulator 驗證，不得互相替代。
+- **任務三（cockpit 補記）**：對照 handoff 與 cockpit 找缺漏；歷史驗證事實與本次新增驗證分開記錄，不回填。updated 改 2027-01-01；Emulator 明確標「待使用者本機重跑；尚未通過」。
+- **執行順序**：讀交接與現況 → 重現按鈕問題並最小修復 → 離線補傳盤點 → 以實際結果更新 cockpit → 檢查 diff 與驗收清單。
+- **風險**：誤解按鈕啟用時機、手動與自動跳題重複執行、把單元測試誤記為真實離線或 Emulator 驗證通過。
+- **自我檢查清單**：根因已記錄且修復限幾何方格；下一題可用且只換一題、自動跳題正常；聚焦測試或可重現驗證已補；離線補傳覆蓋有證據、缺口已補測或明列未測；updated 2027-01-01、2026-12-30 段落與最近紀錄補齊；Emulator 標待重跑未通過；diff 無其他遊戲／firestore.rules／無關變更；未 commit／push／部署、無敏感資料。
+
+## agy 實作紀錄
+
+產出：2027-01-01，agy gemini-helium-medium／medium，耗時約 2 分 8 秒。agy 回報要點（驗收者已逐項核對，見驗收紀錄）：
+
+- **按鈕根因**：基準程式碼並未遺漏解除停用。`handleChoice()` 在第 1–9 題作答後有執行 `elements.nextButton.disabled = false`，但同時啟動 1100ms 自動跳題計時器，到時 `nextRound()` → `startRound()` 重新停用；初始、作答前、第 10 題作答後與結算皆停用。因此正常遊玩僅作答後 1.1 秒內啟用，與 QA「全程停用」觀察相符（啟用窗口短）。
+- **修復（邊界防呆兩處，保留 1100ms 自動跳題）**：`clearPendingTimeout()` 改 `pendingTimeoutId !== null`（避免 timer ID 為 0 漏清）；`nextRound()` 補 `roundNumber >= TOTAL_ROUNDS` 防護。新增 `games/geometry-grid/tests/nextButton.test.mjs` 2 項 DOM mock＋假計時器測試。
+- **離線補傳**：原有覆蓋 0 項（既有測試僅 payload、CSV、摘要、createRecord 預設 pending、上限 20 筆、壞 JSON）；補傳流程分散在各遊戲 `app.mjs` 的 `syncPendingRecords()`。新增 `shared/records/cloudRecords.test.mjs` 1 項 `updateRecordCloudStatus` 狀態契約測試（failed 保留待補傳、synced 寫 cloudId 並退出待補傳、僅更新符合紀錄、非法狀態正規化 pending），未改共用補傳執行邏輯。
+- **cockpit**：updated 改 2027-01-01，2026-12-30 歷史事實與 2027-01-01 本次紀錄分開補記，Emulator 標待使用者 Windows 本機重跑、尚未通過。
+- **測試**：agy 回報基準 46/46、完成後 49/49。
+- **未測**：Emulator 待本機重跑；真實瀏覽器離線補傳端對端；各遊戲 app.mjs 補傳整合（Firebase SDK 呼叫、window.online、重新同步按鈕、isSyncing 防重入、每批 5 筆）；真實瀏覽器按鈕視覺體驗（僅 DOM mock）；Obsidian 筆記未同步。
+
+## 驗收紀錄
+
+### 第 1 輪（2027-01-01，臭芋頭驗收）
+
+硬證據：
+- `git status`：變更僅 4 檔——`docs/PROJECT_COCKPIT.md`（+30/-1）、`games/geometry-grid/src/app.mjs`（+2/-2）、`shared/records/cloudRecords.test.mjs`（+61）、新增 `games/geometry-grid/tests/nextButton.test.mjs`。未動其他遊戲、firestore.rules。
+- `npm test`（repo 根目錄，驗收者親跑）：49 tests／49 pass／0 fail。nextButton 單檔親跑 2/2 pass。
+- 程式碼核對：`handleChoice()` 第 1–9 題作答後確有 `nextButton.disabled = false` 並啟動 1100ms 計時器，`startRound()` 重新停用，根因說明與程式碼相符；兩處防呆 diff 如 agy 回報。
+- cockpit diff 逐項對事實：d7a9402／78897db／QA 數字／ef8ad84／46/46／教師總覽 4 筆與摘要／CSV／subst X: 皆正確；Emulator 明標待使用者 Windows 本機重跑、尚未通過，未寫已通過；updated 2027-01-01。
+- 離線補傳：`syncPendingRecords` 確存在於三款遊戲 app.mjs；新增測試驗證 updateRecordCloudStatus 狀態契約，整合與端對端未測已誠實列明。
+
+結論：第 1 輪通過，0 退修。保留決策點：按鈕僅啟用 1.1 秒屬既有設計，若教學上希望學生有更長時間手動按下一題，需使用者決定是否調整自動跳題秒數，本次未改行為。
+
+### 第 2 輪（流程調整後文字修正）
+
+因使用者指定改走 GitHub 分支協作，cockpit 內「僅於本機工作副本、尚未 commit／push」敘述將與分支實況不符，退回 agy 修正為分支／PR 待合併敘述，其餘內容不動。agy（gemini-helium-medium／medium，約 19 秒）改 cockpit 4 行敘述為分支 `feat/geometry-next-button-cockpit`、PR 待使用者拍板合併、尚未合併 main、尚未部署；驗收者核對 diff 與 grep，npm test 親跑 49/49。第 2 輪通過。註：cockpit「已開 PR」敘述於推送當下尚未開 PR，PR 於本文件推送後隨即建立，最終狀態相符。
+
+## Codex 結案確認
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 17 秒，7,898 tokens。結案依據：Codex 讀檔工具無法啟動，未獨立讀檔、核對 diff 或重跑測試，判定依據驗收者提供的兩輪驗收證據（npm test 49/49、nextButton 2/2、cockpit 事實核對）。
+
+- **結案判定：有條件通過。** 程式修復、聚焦單元測試與文件更新可結案；真實離線補傳及 Emulator 驗證尚未完成。
+- 下一題按鈕：通過。根因為按鈕只在自動跳題前啟用 1.1 秒，並非漏解除停用；計時器清除判斷與最後一題防護已修，保留自動跳題，2 項 DOM mock 測試驗證換題及結算。
+- 離線補傳：盤點與最低測試要求通過。從零覆蓋補上 1 項狀態契約單元測試，app.mjs 整合、真實瀏覽器離線流程及 Emulator 明列未測；不能據此宣稱離線補傳端對端通過。
+- Cockpit：通過。更新日期、2026-12-30 事實段落及最近紀錄補齊，Emulator 標待使用者 Windows 本機重跑、尚未通過。
+- 範圍與交付邊界：依證據通過。差異僅任務範圍檔案，未改其他遊戲或 firestore.rules；PR 以 main 為 base，停在不合併、不部署。
+- 剩餘風險與待使用者決定：按鈕僅啟用 1.1 秒的既有互動仍在，是否延長自動跳題時間待使用者決定；真實離線補傳、瀏覽器整合及 Emulator 仍待驗證；PR 合併由使用者拍板，本結論不代表核准合併或部署。
+
+## GitHub 協作紀錄
+
+- 分支 `feat/geometry-next-button-cockpit` 從 main（ef8ad84）建立。
+- 第 1 個 commit `5d45bc8c35293e7376304ae3921a6f37d7cfe679`：handoff.md、docs/PROJECT_COCKPIT.md、games/geometry-grid/src/app.mjs、games/geometry-grid/tests/nextButton.test.mjs、shared/records/cloudRecords.test.mjs。
+- 本節（Codex 結案）寫入後再 push 一次 handoff.md，隨後開 PR（base main）停下，不合併、不部署，等使用者拍板。
