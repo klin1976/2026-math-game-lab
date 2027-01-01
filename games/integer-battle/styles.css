@@ -16,6 +16,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   min-height: 100vh;
   margin: 0;
@@ -34,7 +40,8 @@ body {
   right: 14px;
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 8px 12px;
   border: 2px solid rgba(247, 244, 236, 0.78);
   background: rgba(31, 36, 48, 0.88);
@@ -169,7 +176,13 @@ h1 {
 }
 
 .cape { fill: #e5a32b; }
-.body { fill: #188f8d; }
+.html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body { fill: #188f8d; }
 .helmet { fill: #434b5c; }
 .visor { fill: #f7f4ec; }
 .blade { fill: #c9d4d7; }
@@ -206,6 +219,7 @@ h1 {
   min-height: 28px;
   color: var(--teal-dark);
   font-weight: 900;
+  overflow-wrap: anywhere;
 }
 
 .feedback.bad {
@@ -214,12 +228,14 @@ h1 {
 
 .question {
   min-width: min(360px, 100%);
+  max-width: 100%;
   padding: 18px 20px;
   border: 3px solid var(--ink);
   background: var(--panel);
   font-size: clamp(2rem, 5vw, 4rem);
   font-weight: 900;
   text-align: center;
+  overflow-wrap: anywhere;
   box-shadow: 7px 7px 0 rgba(31, 36, 48, 0.16);
 }
 
@@ -325,7 +341,8 @@ h1 {
 
 .roster-panel input {
   width: 100%;
-  min-height: 42px;
+  max-width: 100%;
+  min-height: 44px;
   border: 2px solid var(--ink);
   background: #fff;
   color: var(--ink);
@@ -368,7 +385,7 @@ legend,
 
 .segmented span {
   display: grid;
-  min-height: 42px;
+  min-height: 44px;
   place-items: center;
   border-right: 2px solid var(--ink);
   font-weight: 900;
@@ -391,7 +408,7 @@ legend,
 
 .toggle span {
   min-width: 48px;
-  min-height: 42px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   border: 2px solid var(--ink);
@@ -462,7 +479,8 @@ input[type="range"] {
 }
 
 .secondary-button {
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   border: 2px solid var(--ink);
   background: #fff;
   color: var(--ink);
@@ -506,6 +524,7 @@ input[type="range"] {
 .records-list span,
 .records-list time {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .records-list strong {
@@ -563,9 +582,9 @@ input[type="range"] {
   .home-link {
     top: 8px;
     right: 8px;
-    min-height: 34px;
-    padding: 6px 9px;
-    font-size: 0.8rem;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
   }
 
   .topbar {

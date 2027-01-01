@@ -15,6 +15,7 @@ import {
   normalizeClassCode,
   readPrefilledClassCode,
 } from "../../shared/records/recordUtils.mjs";
+import { formatMetricValue, summarizeByGame } from "./recordSummary.mjs";
 
 const elements = {
   authStatus: document.querySelector("#authStatus"),
@@ -36,6 +37,8 @@ const elements = {
   summarySeats: document.querySelector("#summarySeats"),
   summaryAvgScore: document.querySelector("#summaryAvgScore"),
   summaryPerformance: document.querySelector("#summaryPerformance"),
+  weaknessSection: document.querySelector("#weaknessSection"),
+  weaknessGrid: document.querySelector("#weaknessGrid"),
   sortSelect: document.querySelector("#sortSelect"),
   status: document.querySelector("#status"),
   recordsBody: document.querySelector("#recordsBody"),
@@ -165,6 +168,37 @@ function renderSummary(summary = computeClassSummary(currentRecords)) {
   if (summary.avgAccuracy !== null) parts.push(`正確率 ${summary.avgAccuracy}%`);
   if (summary.topStreak !== null) parts.push(`連勝 ${summary.topStreak}`);
   elements.summaryPerformance.textContent = parts.length ? parts.join(" / ") : "—";
+
+  renderGameSummary();
+}
+
+function renderGameSummary() {
+  if (!elements.weaknessSection || !elements.weaknessGrid) return;
+  const gameSummaries = summarizeByGame(currentRecords);
+  elements.weaknessGrid.replaceChildren();
+  elements.weaknessSection.hidden = gameSummaries.length === 0;
+  if (gameSummaries.length === 0) return;
+
+  const fragment = document.createDocumentFragment();
+  for (const item of gameSummaries) {
+    const card = document.createElement("article");
+    card.className = "weakness-card";
+
+    const title = document.createElement("h3");
+    title.textContent = item.gameLabel;
+
+    const meta = document.createElement("p");
+    meta.className = "weakness-metrics";
+    meta.textContent = `筆數：${item.count}｜平均正確率：${formatMetricValue(item.avgAccuracy, "%")}（計算 ${item.accuracyCount} 筆）｜平均分數：${formatMetricValue(item.avgScore)}（計算 ${item.scoreCount} 筆）`;
+
+    const note = document.createElement("p");
+    note.className = "weakness-limit";
+    note.textContent = item.topicNote;
+
+    card.append(title, meta, note);
+    fragment.append(card);
+  }
+  elements.weaknessGrid.append(fragment);
 }
 
 function getSortedRecords() {

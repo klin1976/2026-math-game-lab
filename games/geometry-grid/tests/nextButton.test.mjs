@@ -93,13 +93,15 @@ async function mountApp(caseId, { startTimerId = 1 } = {}) {
     addEventListener: () => {},
   };
 
-  await import(`../src/app.mjs?case=${caseId}`);
+  const mod = await import(`../src/app.mjs?case=${caseId}`);
 
   const el = (id) => byId.get(`#${id}`);
   return {
     el,
     timers,
     clearedTimerIds,
+    autoAdvanceMs: mod.AUTO_ADVANCE_MS,
+    settleDelayMs: mod.SETTLE_DELAY_MS,
     startGame() {
       el("classCodeInput").value = "QA261230";
       el("seatNumberInput").value = "98";
@@ -118,6 +120,39 @@ async function mountApp(caseId, { startTimerId = 1 } = {}) {
   };
 }
 
+test("幾何方格下一題按鈕：常數為 2500ms，未到 2500ms 不跳題", async () => {
+  let now = 0;
+  const scheduled = [];
+  const app = await mountApp("constant-and-timing");
+  assert.equal(app.autoAdvanceMs, 2500);
+
+  app.startGame();
+  app.answerCurrent(0);
+  assert.equal(app.el("nextButton").disabled, false);
+  assert.equal(app.timers.size, 1);
+
+  const [timerId, timer] = [...app.timers.entries()][0];
+  scheduled.push({ id: timerId, dueAt: now + timer.ms, fn: timer.fn });
+  assert.equal(timer.ms, 2500);
+
+  // 模擬時間前進至 2499ms：尚不應觸發跳題
+  now = 2499;
+  for (const job of scheduled.filter((item) => item.dueAt <= now)) {
+    app.timers.delete(job.id);
+    job.fn();
+  }
+  assert.equal(app.el("roundLabel").textContent, "第 1 / 10 題");
+
+  // 模擬時間前進至 2500ms：觸發自動跳題
+  now = 2500;
+  for (const job of scheduled.filter((item) => item.dueAt <= now)) {
+    app.timers.delete(job.id);
+    job.fn();
+  }
+  assert.equal(app.el("roundLabel").textContent, "第 2 / 10 題");
+  assert.equal(app.el("nextButton").disabled, true);
+});
+
 test("幾何方格下一題按鈕：初始與作答前停用，作答後啟用且可手動換題並取消舊計時器", async () => {
   const app = await mountApp("manual-next", { startTimerId: 0 });
 
@@ -132,7 +167,7 @@ test("幾何方格下一題按鈕：初始與作答前停用，作答後啟用�
   assert.equal(app.timers.size, 1);
 
   const staleTimerCallback = app.timers.get(0).fn;
-  assert.equal(app.timers.get(0).ms, 1100);
+  assert.equal(app.timers.get(0).ms, 2500);
 
   app.el("nextButton").click();
   assert.equal(app.el("roundLabel").textContent, "第 2 / 10 題");
@@ -143,6 +178,22 @@ test("幾何方格下一題按鈕：初始與作答前停用，作答後啟用�
   // 即使舊計時器回呼被意外觸發，也不應再次跳題
   staleTimerCallback();
   assert.equal(app.el("roundLabel").textContent, "第 2 / 10 題");
+});
+
+test("幾何方格下一題按鈕：連續點擊只會跳一題", async () => {
+  const app = await mountApp("double-click-guard");
+  app.startGame();
+  app.answerCurrent(0);
+  assert.equal(app.el("roundLabel").textContent, "第 1 / 10 題");
+
+  // 連續觸發三次點擊事件，僅第一次生效
+  app.el("nextButton").click();
+  app.el("nextButton").click();
+  app.el("nextButton").click();
+
+  assert.equal(app.el("roundLabel").textContent, "第 2 / 10 題");
+  assert.equal(app.el("nextButton").disabled, true);
+  assert.equal(app.timers.size, 0);
 });
 
 test("幾何方格下一題按鈕：自動跳題仍可用，第 10 題維持停用並進入結算", async () => {
@@ -157,13 +208,36 @@ test("幾何方格下一題按鈕：自動跳題仍可用，第 10 題維持停�
     app.flushNextTimer();
   }
 
-  // 第 10 題作答後，下一題按鈕應維持停用，計時器觸發結算
+  // 第 10 題作答後，下一題按鈕應維持停用，結算計時維持 1100ms
+  assert.equal(app.settleDelayMs, 1100);
   assert.equal(app.el("roundLabel").textContent, "第 10 / 10 題");
   assert.equal(app.el("nextButton").disabled, true);
   app.answerCurrent(0);
   assert.equal(app.el("nextButton").disabled, true);
-  app.flushNextTimer();
+  assert.equal(app.timers.size, 1);
 
+  const [finalTimerId, finalTimer] = [...app.timers.entries()][0];
+  assert.equal(finalTimer.ms, 1100);
+
+  let now = 0;
+  const scheduled = [{ id: finalTimerId, dueAt: now + finalTimer.ms, fn: finalTimer.fn }];
+
+  // 模擬時間前進至 1099ms：尚不應結算，按鈕維持停用
+  now = 1099;
+  for (const job of scheduled.filter((item) => item.dueAt <= now)) {
+    app.timers.delete(job.id);
+    job.fn();
+  }
+  assert.equal(app.el("roundLabel").textContent, "第 10 / 10 題");
+  assert.doesNotMatch(app.el("questionText").textContent, /^你得到 \d+ 分/);
+  assert.equal(app.el("nextButton").disabled, true);
+
+  // 模擬時間前進至 1100ms：觸發結算，按鈕維持停用
+  now = 1100;
+  for (const job of scheduled.filter((item) => item.dueAt <= now)) {
+    app.timers.delete(job.id);
+    job.fn();
+  }
   assert.match(app.el("questionText").textContent, /^你得到 \d+ 分，答對 \d+ \/ 10 題。$/);
   assert.equal(app.el("nextButton").disabled, true);
 });

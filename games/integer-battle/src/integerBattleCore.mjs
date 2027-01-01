@@ -76,8 +76,29 @@ export function makeQuestion(state, rng = Math.random, previousText = "") {
     symbol: operation.symbol,
     answer,
     text,
+    explanation: buildExplanation(a, b, operationKey, answer),
     choices: buildChoices(a, b, operationKey, answer, level, rng),
   };
+}
+
+export function buildExplanation(a, b, operationKey, answer) {
+  const left = formatInteger(a);
+  const right = formatInteger(b);
+  if (operationKey === "add") {
+    if (a < 0 && b < 0) return `兩負數相加，符號為負，數字相加：${left} + ${right} = ${answer}。`;
+    if (a < 0 || b < 0) return `異號數相加，取絕對值較大者的符號，並相減兩數絕對值：${left} + ${right} = ${answer}。`;
+    return `兩數相加：${left} + ${right} = ${answer}。`;
+  }
+  if (operationKey === "subtract") {
+    if (b < 0) return `減去負數等於加上它的相反數：${left} - ${right} = ${left} + ${-b} = ${answer}。`;
+    return `減去正數等同加上負數：${left} - ${right} = ${answer}。`;
+  }
+  if (operationKey === "multiply") {
+    if (a === 0 || b === 0) return `任何整數乘以 0 都等於 0：${left} × ${right} = 0。`;
+    if ((a < 0 && b < 0) || (a > 0 && b > 0)) return `同號相乘得正：${left} × ${right} = ${answer}。`;
+    return `異號相乘得負：${left} × ${right} = ${answer}。`;
+  }
+  return `${left} ${OPERATIONS[operationKey]?.symbol ?? ""} ${right} = ${answer}。`;
 }
 
 export function applyAnswer(state, question, selectedAnswer) {

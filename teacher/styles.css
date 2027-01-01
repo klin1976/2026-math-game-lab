@@ -14,6 +14,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -31,6 +37,11 @@ select {
   position: fixed;
   top: 14px;
   right: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 8px;
   color: var(--accent);
   font-weight: 800;
   text-decoration: none;
@@ -158,7 +169,8 @@ label {
 
 input,
 select {
-  min-height: 42px;
+  min-height: 44px;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px;
@@ -167,7 +179,8 @@ select {
 }
 
 button {
-  min-height: 42px;
+  min-height: 44px;
+  min-width: 44px;
   border: 0;
   border-radius: 8px;
   padding: 8px 14px;
@@ -197,8 +210,70 @@ button:disabled {
   color: var(--danger);
 }
 
+.weakness-section {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.weakness-header {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.weakness-header h2,
+.weakness-note,
+.weakness-card h3,
+.weakness-metrics,
+.weakness-limit {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.weakness-header h2 {
+  font-size: 1.05rem;
+}
+
+.weakness-note,
+.weakness-limit {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.weakness-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.weakness-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.weakness-card h3 {
+  font-size: 0.98rem;
+}
+
+.weakness-metrics {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
 .table-wrap {
-  overflow: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -240,6 +315,10 @@ td {
 
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weakness-grid {
+    grid-template-columns: 1fr;
   }
 
   .auth-actions {

@@ -113,3 +113,71 @@
 - **第 5 項**：確認欄位、正確率單位、分數尺度、題型完整度；抽純函式依遊戲算筆數／平均正確率／平均分數；正確率只採有效資料、0 須納入、缺值不當零；題型足夠才統計作答／錯誤／錯誤率並顯示樣本數，不足顯示遊戲層級與限制。驗收：單元測試空資料、多遊戲、缺正確率、零正確率、無效分數；無資料顯示「—」不出現 NaN；彙總隨篩選更新並標明來自目前查詢結果（有上限一併說明）；不同滿分尺度不合併平均。風險：舊格式與單位差異無法辨識者排除並揭露。
 - **第 6 項**：handoff 標待使用者提供，列所需資料（next_steps 完整檔案／路徑、styles.css 所屬遊戲與完整檔案或 diff、來源版本）；收到後比對路徑與分支差異、與本輪 CSS 重疊、隱私檢查、驗證後提納入建議；不宣稱已評估，不阻塞 PR。
 - **收尾**：完整 npm test 記錄實際數字；diff 確認未改 firestore.rules／雲端結構／部署設定；handoff 記錄狀態、檔案、測試、手動步驟、未測項、第 6 項卡點；Emulator 維持待使用者本機執行、尚未通過。
+
+## agy 實作紀錄（本輪）
+
+產出：2027-01-01，agy（Gemini Helium Medium）。邊界確認：未改 `firestore.rules`、未改雲端資料結構、未 commit／push／部署。
+
+### 1. 幾何下一題手動＋自動並行（2500ms）
+- **做法**：於 `games/geometry-grid/src/app.mjs` 抽出並匯出常數 `AUTO_ADVANCE_MS = 2500` 與 `SETTLE_DELAY_MS = 1100`；第 1–9 題自動跳題改為 `2500ms`，第 10 題自動結算維持 `1100ms`（不變）；保留 `handleChoice()` 作答後啟用 `nextButton`、`nextRound()` 既有 `clearPendingTimeout()` 與 `answeredCurrentRound` 防重入（`startRound()` 重設 `answeredCurrentRound = false`）、第 10 題按鈕維持停用並進入結算。
+- **測試**：擴充 `games/geometry-grid/tests/nextButton.test.mjs` 至 4 項測試，涵蓋 `AUTO_ADVANCE_MS === 2500` 與 2499ms 未跳／2500ms 跳題、手動點擊跳題並取消原計時（含舊回呼不再跳）、連續點擊三次只跳一題、第 10 題維持停用並於 1100ms 觸發結算（`SETTLE_DELAY_MS === 1100`，1099ms 未結算、1100ms 結算）。
+
+### 2. 離線補傳盤點、最小修復與整合測試
+- **盤點證據**：三款遊戲 `app.mjs`（`games/geometry-grid/src/app.mjs`、`games/fraction-runner/src/app.mjs`、`games/integer-battle/src/app.mjs`）原本皆已有 `syncPendingRecords`（每批上限 5 筆）、`isSyncing` 防重入、`window.addEventListener("online", ...)`、初始化呼叫 `syncPendingRecords(false)` 與手動補傳按鈕。**缺口**：三處重複撰寫協調邏輯且難以整合測試；`finally` 區塊無條件把 `resyncButton` / `resyncRecords` 設為 `disabled = false`（即使所有紀錄已同步）。
+- **最小修復**：新增 `shared/records/syncCoordinator.mjs` 抽出 `createPendingSyncCoordinator` 與 `bindPendingSyncLifecycle`；三款 `app.mjs` 改接共用 helper，並在 `onSyncEnd` 依 `hasPending` 決定補傳按鈕啟停；`games/integer-battle/src/app.mjs` 並將初始化 `renderRecords()` 與 `bindPendingSyncLifecycle(...)` 移至 `pendingSync` 宣告後避免 TDZ。
+- **測試**：新增 `shared/records/syncCoordinator.test.mjs`（3 項整合測試：mock 傳輸失敗保留 `failed`／恢復後 `synced`、併發重複觸發防重入且遵守每批上限 5 筆、初始化自動讀取 pending 並綁定 `online` 事件觸發補傳）；更新 `package.json` 的 `test` script 為 `node --test shared/records/*.test.mjs games/*/tests/*.test.mjs teacher/tests/*.test.mjs` 確保收錄。
+- **真實斷網手動驗證步驟（未測）**：載入任一遊戲 → DevTools 切 Offline → 完成一局確認紀錄顯示「待同步」且存於 localStorage → 切回 Online 等待自動觸發或按「重新同步」確認變為「已同步」→ 離線留有待補傳紀錄時重開頁面並連續點擊重試，確認教師總覽僅有一筆。
+
+### 3. 三款錯題回顧一致化
+- **盤點矩陣（題目／你選／正解／解說）**：
+  - `games/geometry-grid/src/app.mjs`（`wrongItems.push` / `renderReview`）：`questionText` / `selected` / `answer` / `explanation` — **四項皆齊備**，全用 `textContent`，未修改。
+  - `games/fraction-runner/src/app.mjs`（`wrongItems.push` / `renderReview`）：`prompt` / `selected` / `answer` / `explanation` — **四項皆齊備**，全用 `textContent`，未修改。
+  - `games/integer-battle/src/app.mjs` + `integerBattleCore.mjs`：**缺「解說」**（`makeQuestion()` 未產生 `explanation`，`renderReview()` 僅輸出算式與你選／正解）。
+- **修復**：於 `games/integer-battle/src/integerBattleCore.mjs` 新增純函式 `buildExplanation(a, b, operationKey, answer)` 並在 `makeQuestion()` 回傳 `explanation`；`games/integer-battle/src/app.mjs` 於 `wrongItems.push` 補入 `explanation` 並以 `strong` + `span`（全用 `textContent`）統一呈現四項，缺值時顯示明確缺值文字。
+- **測試**：新增 `games/integer-battle/tests/review.test.mjs`（2 項測試驗證題目包含非空解說與減去負數／乘法符號規則）。
+
+### 4. 手機版面與觸控 CSS（靜態檢查與修正）
+- **盤點**：三款遊戲與 `teacher/index.html` 皆已有 `<meta name="viewport" content="width=device-width, initial-scale=1">`；四份 `styles.css` 皆已有 `* { box-sizing: border-box; }`。
+- **修正選擇器清單**（保留既有視覺風格）：
+  - `games/geometry-grid/styles.css`：`html, body`（`max-width: 100%; overflow-x: clip`）、`.home-link`（桌機與 `@media (max-width: 520px)` 均 `min-height: 44px; min-width: 44px`）、`.stage` / `.teacher-panel`（`minmax(0, ...)` 防 320px 溢出）、`h2` / `.choice-button` / `.feedback` / `.records-list strong, span, time`（`overflow-wrap: anywhere`）、`.setting-card input, .setting-card select`（補齊 select 樣式與 `min-height: 44px; max-width: 100%`）、`.records-heading`（`flex-wrap: wrap`）、`.export-button`（`min-height: 44px; min-width: 44px`）。
+  - `games/fraction-runner/styles.css`：`html, body`（`max-width: 100%; overflow-x: clip`）、`.home-link`（桌機與 `@media (max-width: 460px)` 均 `min-height: 44px; min-width: 44px`）、`input, select`（`min-height: 44px; max-width: 100%`）、`button`（`min-height: 44px; min-width: 44px`）、`.question-card h2` / `.answer-button` / `.feedback-panel p` / `.records-status`（`overflow-wrap: anywhere`）。
+  - `games/integer-battle/styles.css`：`html, body`（`max-width: 100%; overflow-x: clip`）、`.home-link`（桌機與 `@media (max-width: 560px)` 均 `min-height: 44px; min-width: 44px`）、`.feedback` / `.question` / `.records-list strong, span, time`（`overflow-wrap: anywhere`，`.question` 加 `max-width: 100%`）、`.roster-panel input` / `.segmented span` / `.toggle span`（`min-height: 44px`）、`.secondary-button`（`min-height: 44px; min-width: 44px`）。
+  - `teacher/styles.css`：`html, body`（`max-width: 100%; overflow-x: clip`）、`.home-link`（`min-height: 44px; min-width: 44px`）、`input, select`（`min-height: 44px; max-width: 100%`）、`button`（`min-height: 44px; min-width: 44px`）、`.table-wrap`（`max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch`）、新增 `.weakness-section` / `.weakness-header` / `.weakness-grid` / `.weakness-card` / `.weakness-metrics` / `.weakness-limit` 與 `@media (max-width: 980px)` 單欄規則。
+
+### 5. 教師總覽弱點統計
+- **做法**：新增純函式模組 `teacher/src/recordSummary.mjs`（`summarizeByGame`、`formatMetricValue`），依 `gameId` 分組計算筆數、平均正確率（只納入有效且 0–100 的數字，**`0` 納入**，排除缺值與分數跑者 `answered <= 0` 的舊資料）、平均分數（只算有效非負有限數字，無有效資料回傳 `null` 顯示 `"—"` 不出現 `NaN`）、各自計算筆數。
+- **題型限制說明**：現有雲端紀錄無逐題對錯資料（`geometry-grid` 的 `details.topicCounts` 僅記錄出題數無答對數；`fraction-runner` 與 `integer-battle` 僅記錄回合設定），因此不強行計算題型錯誤率，於 UI 明確提供遊戲層級彙總並註明限制及「來自目前篩選查詢結果（單次查詢上限 500 筆）」。
+- **UI**：更新 `teacher/index.html` 與 `teacher/src/app.mjs`（`renderGameSummary()`，全用 `document.createElement` 與 `textContent`），隨既有篩選查詢結果同步更新。
+- **測試**：新增 `teacher/tests/recordSummary.test.mjs`（4 項測試：空資料、多遊戲分組、缺正確率不當零且零正確率納入、無效分數不 NaN）。
+
+### 6. 本機 next_steps 與 styles.css 補推評估（卡點）
+- **狀態**：**待使用者提供檔案**（不阻塞本輪 1–5 項）。
+- **卡點**：`2026_math_game_lab_next_steps.md` 與待比對的 `styles.css` 不在本工作副本內，目前無法查核其內容與差異。
+- **需使用者提供**：
+  1. `2026_math_game_lab_next_steps.md` 完整檔案與預計放置路徑。
+  2. 該份 `styles.css` 所屬遊戲或頁面路徑（例如 `games/<name>/styles.css` 或 `teacher/styles.css`）、完整檔案內容或 diff、來源版本／修改說明。
+- **收到後評估步驟**：比對路徑與 `feat/six-improvements` 分支差異 → 檢查與本輪第 4 項 CSS 修正的重疊處 → 執行課堂隱私檢查 → 通過驗證後再決定納入建議。
+
+### 變更檔案清單
+- 修改：`games/geometry-grid/src/app.mjs`、`games/geometry-grid/styles.css`、`games/geometry-grid/tests/nextButton.test.mjs`、`games/fraction-runner/src/app.mjs`、`games/fraction-runner/styles.css`、`games/integer-battle/src/app.mjs`、`games/integer-battle/src/integerBattleCore.mjs`、`games/integer-battle/styles.css`、`package.json`、`teacher/index.html`、`teacher/src/app.mjs`、`teacher/styles.css`、`handoff.md`
+- 新增：`shared/records/syncCoordinator.mjs`、`shared/records/syncCoordinator.test.mjs`、`games/integer-battle/tests/review.test.mjs`、`teacher/src/recordSummary.mjs`、`teacher/tests/recordSummary.test.mjs`
+
+### 測試結果
+- 基準（修改前親跑）：`npm test` → 49 tests／49 pass／0 fail
+- 完成後（修改後親跑）：`npm test` → **60 tests／60 pass／0 fail／0 skipped／1145.89ms**
+
+### 未測清單
+- **真實瀏覽器離線補傳端對端**：尚未在真實瀏覽器切斷／恢復網路驗證（已補上 `syncCoordinator.test.mjs` mock 整合測試與上方手動驗證步驟）。
+- **真機手機／平板實測**：僅完成 CSS 靜態檢查與修正，未於實機驗證（待測：iOS Safari／Android Chrome 直橫向、320/375/390/768px、200% 放大、長題目換行、連續點擊、結算回顧、教師寬表格橫向滑動）。
+- **Firestore Rules Emulator**：維持待使用者 Windows 本機重跑，**尚未通過**。
+- **第 6 項檔案比對評估**：待使用者提供 `2026_math_game_lab_next_steps.md` 與對應 `styles.css`。
+
+## 驗收紀錄（本輪，臭芋頭）
+
+### 第 1 輪：退修 1 處
+- agy 實作（gemini-helium-medium／medium，約 2 分 28 秒）回報 60/60。驗收者逐檔 diff＋親跑 npm test 60/60（基準 49/49，新增 11 項：nextButton 擴充、syncCoordinator 3、integer review 2、recordSummary 4 等）。
+- 退修：幾何第 10 題自動結算被改為 2500ms，與任務「最後一題結算行為不變」及 Codex 計畫「保留結算時機」不符。退回 agy 改回 SETTLE_DELAY_MS=1100（第 1–9 題維持 AUTO_ADVANCE_MS=2500），測試補 1099ms 未結算／1100ms 結算，handoff 敘述同步修正。agy 退修約 26 秒。
+- 退修後驗收者親跑 npm test 60/60 pass；grep 確認 AUTO_ADVANCE_MS=2500、SETTLE_DELAY_MS=1100 分別用於跳題與結算。
+- 逐項核對：第 1 項常數與測試涵蓋 2499/2500、手動取消計時、連點只跳一題、結算時機；第 2 項三款 app.mjs 皆改接共用 syncCoordinator（online 綁定與初始化重試由 bindPendingSyncLifecycle 處理，原行為保留），整合測試 3 項覆蓋失敗保留→恢復、併發防重入與每批 5 筆、初始化＋online；真實瀏覽器斷網未測（手動步驟見實作紀錄）。第 3 項整數對戰補 buildExplanation 與回顧解說（textContent），分數跑者與幾何原已四項齊全未改；無未跳脫 innerHTML 新增。第 4 項四份 CSS 皆有 44px 觸控尺寸、overflow-x clip、overflow-wrap，靜態檢查完成，真機未測。第 5 項 recordSummary 純函式（正確率 0 納入、缺值排除、無效分數不 NaN、題型限制註明），teacher 彙總隨查詢結果更新、標明上限 500 筆與尺度判讀；測試 4 項。第 6 項標待使用者提供檔案，未編造差異。
+- diff 範圍：13 檔修改＋5 檔新增（review.test、syncCoordinator 與其測試、recordSummary、teacher/tests/recordSummary.test），未改 firestore.rules、雲端結構、部署設定。
+- 結論：第 1 輪退修後通過。未測：真實斷網補傳、真機版面、Emulator（待使用者本機）、第 6 項檔案比對。
