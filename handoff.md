@@ -440,3 +440,13 @@
 - 新遊戲抽查：5000 局 createDeck，分布恆 4/3/3、選項恆 4 個不重複、正解恆唯一；小數加減以題面獨立驗算、折扣以原價×折扣率獨立驗算、百分率換算抽查，0 錯誤；滿分連勝總分 190 與 rules 上限 220 相容。
 - rules 相容性：以 buildGameResultPayload 產生四款滿分正常紀錄，欄位與 details 形狀對照新 rules 逐項相符（decimal-percent answered=10、topicCounts 三鍵總和 10）；舊格式 fraction 缺三欄仍放行（Emulator 案例已寫、未實跑）。
 - diff 範圍：16 檔修改＋新增 decimal-percent/shared-audio/shared-pwa/recordCsv 等，未動 ConversationRecord 兩檔、未改雲端資料結構。
+
+## Codex 結案確認（五項新增）
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 15 秒，6,964 tokens。限制：Codex 未讀檔、未執行測試，依驗收證據判定。
+
+**結案結論：有條件通過。** 可依現有證據合併，但尚不能視為部署與實機驗收全部完成。理由：測試 60→81 全過、首輪 import 錯誤已修正、全 repo import 無壞連結；新遊戲 5000 局抽查與獨立驗算無錯誤；四款滿分 payload 與新 rules 相符且舊格式相容；33 檔未動 ConversationRecord、未改雲端結構。仍缺 Emulator、真實 SW 更新、手機與音效聽感、教師頁端對端驗證，不足無條件通過。
+
+合併後注意：使用者須本機部署 `firestore.rules`（建議先部署 rules 再發布前端，縮短新遊戲紀錄無法上傳空窗）；部署前新遊戲紀錄遭舊 rules 拒絕留本機待補傳，部署後確認補傳成功；補驗 PWA 更新流程、手機操作與音效、教師 CSV 下載，並以 Emulator 驗證合法寫入／不合理拒絕／舊格式相容。
+
+停在 PR 不合併、不部署，等使用者拍板。
