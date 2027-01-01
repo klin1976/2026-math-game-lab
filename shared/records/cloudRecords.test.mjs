@@ -6,6 +6,7 @@ import {
   computeClassSummary,
   recordsToCsv,
 } from "./cloudRecords.mjs";
+import { createLocalRecordsStore } from "./localRecordsStore.mjs";
 import {
   escapeCsvCell,
   formatLocalDateKey,
@@ -139,4 +140,64 @@ test("本地時區日期邊界與班級代碼正規化", () => {
   assert.ok(startIso.endsWith("Z"));
   assert.ok(endIso.endsWith("Z"));
   assert.ok(new Date(startIso) < new Date(endIso));
+});
+
+test("本機紀錄雲端狀態轉移：失敗保留於待補傳、補傳成功後退出待補傳", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+  const store = createLocalRecordsStore({
+    gameId: "geometry-grid",
+    storageKey: "test.records.v1",
+    maxRecords: 20,
+    csvColumns: [["遊戲", "gameId"]],
+    isRecord: (r) => r?.gameId === "geometry-grid" && typeof r.finishedAt === "string",
+  });
+
+  const target = {
+    gameId: "geometry-grid",
+    classCode: "QA261230",
+    seatNumber: "98",
+    score: 90,
+    finishedAt: "2026-12-30T01:00:00.000Z",
+    cloudStatus: "pending",
+    cloudId: "",
+  };
+  const other = {
+    gameId: "geometry-grid",
+    classCode: "QA261230",
+    seatNumber: "97",
+    score: 80,
+    finishedAt: "2026-12-30T02:00:00.000Z",
+    cloudStatus: "pending",
+    cloudId: "",
+  };
+
+  store.saveRecord(target, storage);
+  store.saveRecord(other, storage);
+
+  // 模擬上傳失敗：狀態改為 failed，仍留在本機與待補傳集合內
+  store.updateRecordCloudStatus(target, "failed", "", storage);
+  let loaded = store.loadRecords(storage);
+  assert.equal(loaded.length, 2);
+  assert.equal(loaded.find((r) => r.seatNumber === "98").cloudStatus, "failed");
+  assert.equal(loaded.find((r) => r.seatNumber === "98").cloudId, "");
+  assert.equal(loaded.filter((r) => r.cloudStatus !== "synced").length, 2);
+  assert.equal(loaded.find((r) => r.seatNumber === "97").cloudStatus, "pending");
+
+  // 模擬恢復連線補傳成功：狀態改為 synced 並寫入 cloudId，退出待補傳集合（紀錄本身保留供本機歷史查詢）
+  store.updateRecordCloudStatus(target, "synced", "doc-123", storage);
+  loaded = store.loadRecords(storage);
+  assert.equal(loaded.length, 2);
+  assert.equal(loaded.find((r) => r.seatNumber === "98").cloudStatus, "synced");
+  assert.equal(loaded.find((r) => r.seatNumber === "98").cloudId, "doc-123");
+  assert.equal(loaded.filter((r) => r.cloudStatus !== "synced").length, 1);
+  assert.equal(loaded.find((r) => r.seatNumber === "97").cloudStatus, "pending");
+
+  // 非預期狀態值會正規化為 pending
+  store.updateRecordCloudStatus(other, "unknown-status", "", storage);
+  loaded = store.loadRecords(storage);
+  assert.equal(loaded.find((r) => r.seatNumber === "97").cloudStatus, "pending");
 });

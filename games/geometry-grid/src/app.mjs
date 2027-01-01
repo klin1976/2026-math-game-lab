@@ -60,7 +60,7 @@ let wrongItems = [];
 let isSyncing = false;
 
 function clearPendingTimeout() {
-  if (pendingTimeoutId) {
+  if (pendingTimeoutId !== null) {
     window.clearTimeout(pendingTimeoutId);
     pendingTimeoutId = null;
   }
@@ -171,7 +171,7 @@ function disableChoices() {
 }
 
 function nextRound() {
-  if (!playing || !answeredCurrentRound) return;
+  if (!playing || !answeredCurrentRound || roundNumber >= TOTAL_ROUNDS) return;
   clearPendingTimeout();
   roundNumber += 1;
   startRound();

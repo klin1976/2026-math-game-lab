@@ -7,7 +7,7 @@ repo: "<目前電腦的磁碟機代號>:/我的雲端硬碟/Codex/2026mathgame"
 github: https://github.com/klin1976/2026-math-game-lab
 pages: https://klin1976.github.io/2026-math-game-lab/
 branch: main
-updated: 2026-12-02
+updated: 2027-01-01
 ---
 
 # 2026 數學遊戲專案儀表板
@@ -71,6 +71,27 @@ experiment/<short-name>                暫時原型
 - 幾何方格挑戰：`https://klin1976.github.io/2026-math-game-lab/games/geometry-grid/`
 
 ## 本次驗證
+
+### 2027-01-01 幾何方格下一題按鈕排查修復與離線補傳盤點（分支 `feat/geometry-next-button-cockpit`）
+
+- 本次變更位於分支 `feat/geometry-next-button-cockpit`，已開 PR（base `main`）待使用者拍板合併，尚未合併 `main`、尚未部署。
+- **幾何方格挑戰「下一題」按鈕**：檢查 `games/geometry-grid/index.html`、`styles.css` 與 `src/app.mjs` 後，確認目前基準程式碼（`ef8ad84`）在 `handleChoice()` 第 1–9 題作答後已有執行 `elements.nextButton.disabled = false`，但同時啟動 1100ms 自動跳題計時器，到時呼叫 `nextRound()` → `startRound()` 即重新停用按鈕；作答前、第 10 題作答後與結算畫面亦為停用。因此實際可觀察到按鈕僅在作答後 1.1 秒內啟用，其餘時間皆呈停用。另修正兩處邊界防呆：`clearPendingTimeout()` 改為 `pendingTimeoutId !== null`（避免 timer ID 為 `0` 時漏清），以及 `nextRound()` 補上 `roundNumber >= TOTAL_ROUNDS` 防護。保留既有 1100ms 自動跳題行為；已新增 `games/geometry-grid/tests/nextButton.test.mjs` 以 DOM mock 與假計時器驗證手動點擊取消計時器、不重複換題、自動跳題與第 10 題結算流程。
+- **離線補傳評估與補測**：盤點 `shared/records/cloudRecords.mjs`、`shared/records/localRecordsStore.mjs` 與三款遊戲 `tests/` 後，確認原本並無任何測試驗證 `updateRecordCloudStatus` 或離線補傳流程（`cloudRecords.mjs` 本身不含補傳佇列，重試邏輯分散於各遊戲 `app.mjs` 的 `syncPendingRecords()`）。本次於 `shared/records/cloudRecords.test.mjs` 新增 1 項聚焦單元測試，驗證 `localRecordsStore.mjs` 之 `updateRecordCloudStatus`：`failed` 會保留於本機並留在待補傳集合、`synced` 會寫入 `cloudId` 並退出待補傳集合（紀錄本身保留供本機歷史查詢）、不影響其他紀錄，以及非法狀態正規化為 `pending`。
+- **尚未測試**：`uploadGameResult()` 實際呼叫 Firebase SDK、各遊戲 `app.mjs` 的 `window.online` 事件／重新同步按鈕／`isSyncing` 防重入與每批 5 筆限制、真實瀏覽器離線轉上線端對端流程，以及 Firestore Rules Emulator（待使用者 Windows 本機重跑）。
+- **單元測試結果**：Repo 根目錄執行 `npm test`，共 **49 / 49 通過**（`fail 0`）。
+
+### 2026-12-30 三款遊戲正式站 QA、部署更新與規則驗證現況
+
+- **部署與 workflow**：27 檔更新推送至 `d7a9402`；workflow `78897db` 改為先跑測試通過才打包公開靜態檔部署 GitHub Pages，內部檔未公開，`/firestore.rules` 回 HTTP 404。
+- **三款正式站 QA（虛構班級 `QA261230`／座號 `98`，每款故意答錯 1 題）**：
+  - 整數對戰：805 分、7/8、正確率 88%。
+  - 幾何方格挑戰：90 分、9/10、90%；「下一題」按鈕全程停用，但自動跳題可用。
+  - 分數跑者：90 分、實際 6/7（當時尚未記錄作答／答對題數與正確率）。
+  - 錯題回顧與雲端同步正常；**離線補傳未測**。
+- **分數跑者修正與規則部署**：原本未記錄作答／答對題數與正確率；修復後單元測試 **46/46** 通過並推送 `ef8ad84`。使用者部署新版 Firestore rules（released rules）後，正式站 QA 分數跑者得到 136 分、答對 8/9、正確率 89%、最高連勝 8，雲端同步正常。
+- **教師總覽與 CSV**：篩選 `QA261230` 共 4 筆與預期相符；摘要平均分數 280、平均正確率 89%、最高連勝 8；CSV 表頭與 4 列逐筆一致。
+- **Firestore Rules Emulator（待驗證／尚未通過）**：在 Muse VM 多輪嘗試（Java 21 JRE/JDK、Java 25、`firebase-tools` 14.10.1 與最新版、Node 22/24、移除 proxy）皆於 `loadFirestoreRules` 回傳 `http2 exception`，6 項測試未真正執行，判定為 VM Emulator 環境問題。**待使用者 Windows 本機重跑，尚未通過**（不得視為已通過）。
+- **本機環境紀錄**：Windows 本機 Google 雲端硬碟深層路徑加上 Codex checkpoint 參照曾發生 git `Filename too long`，以 `subst X:` 短路徑映射解決。
 
 ### 2026-12-02 分數跑者課前檢查發布
 
@@ -149,6 +170,10 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 
 ## 最近紀錄
 
+- 2027-01-01（分支 `feat/geometry-next-button-cockpit`，PR 待使用者拍板合併，尚未合併 `main`、尚未部署）：排查幾何方格「下一題」按鈕狀態並補 `clearPendingTimeout`／`nextRound` 邊界防呆與 `nextButton.test.mjs`；盤點離線補傳覆蓋並於 `cloudRecords.test.mjs` 補 `updateRecordCloudStatus` 單元測試。`npm test` 49/49 通過。
+
+- 2026-12-30：27 檔更新推送 `d7a9402`、workflow `78897db` 先測後打包部署 Pages（`/firestore.rules` 回 404）；完成 `QA261230` 三款 QA、分數跑者修復推送 `ef8ad84`（46/46）與使用者部署新版 Firestore rules 後重測，教師總覽 4 筆與 CSV 核對一致；離線補傳未測；Firestore Rules Emulator 於 VM 失敗（6 項未執行），待使用者 Windows 本機重跑、尚未通過；記錄 `subst X:` 處理 git 超長路徑。
+
 - 2026-12-02 隨 `362f8e9` 發布分數跑者課前檢查與 Google 登入重試步驟，並完成 Pages 線上文件驗證。
 
 - 2026-12-02 完成分數跑者課前演練。虛構班級 `QAFR261202` 的 96 號成績已同步，教師頁查詢與 CSV 匯出驗證通過。
@@ -175,6 +200,10 @@ node --test games/fraction-runner/tests/fractionCore.test.mjs games/fraction-run
 - 2026-06-10：GitHub Pages 已發布成功，入口頁與三個遊戲網址已記錄。
 
 ## 未解事項
+
+- Firestore Rules Emulator 6 項測試於 Muse VM 因 `loadFirestoreRules` `http2 exception` 未真正執行，**待使用者 Windows 本機重跑，尚未通過**。
+- 離線補傳尚未完成真實瀏覽器離線轉上線端對端驗證，亦未涵蓋 `app.mjs` 的 `window.online`／重新同步按鈕／併發鎖與每批 5 筆上限整合測試。
+- 2027-01-01 本次修改位於分支 `feat/geometry-next-button-cockpit`，PR（base `main`）待使用者拍板合併，尚未合併 `main`、尚未部署；Obsidian 筆記 `2026Codex/2026mathgame/PROJECT_COCKPIT.md` 尚未同步。
 
 
 ## 下次開工建議
