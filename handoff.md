@@ -181,3 +181,19 @@
 - 逐項核對：第 1 項常數與測試涵蓋 2499/2500、手動取消計時、連點只跳一題、結算時機；第 2 項三款 app.mjs 皆改接共用 syncCoordinator（online 綁定與初始化重試由 bindPendingSyncLifecycle 處理，原行為保留），整合測試 3 項覆蓋失敗保留→恢復、併發防重入與每批 5 筆、初始化＋online；真實瀏覽器斷網未測（手動步驟見實作紀錄）。第 3 項整數對戰補 buildExplanation 與回顧解說（textContent），分數跑者與幾何原已四項齊全未改；無未跳脫 innerHTML 新增。第 4 項四份 CSS 皆有 44px 觸控尺寸、overflow-x clip、overflow-wrap，靜態檢查完成，真機未測。第 5 項 recordSummary 純函式（正確率 0 納入、缺值排除、無效分數不 NaN、題型限制註明），teacher 彙總隨查詢結果更新、標明上限 500 筆與尺度判讀；測試 4 項。第 6 項標待使用者提供檔案，未編造差異。
 - diff 範圍：13 檔修改＋5 檔新增（review.test、syncCoordinator 與其測試、recordSummary、teacher/tests/recordSummary.test），未改 firestore.rules、雲端結構、部署設定。
 - 結論：第 1 輪退修後通過。未測：真實斷網補傳、真機版面、Emulator（待使用者本機）、第 6 項檔案比對。
+
+## Codex 結案（本輪）
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 22 秒，3,976 tokens。實作 commit `e87c9aa` 已 push 至 `feat/six-improvements`（先前核准逾時，使用者回覆「再推一次」後重推成功）。
+
+**結論：有條件通過。** 可作為分支實作交付結案；尚不能視為完整環境驗收通過或已上線。
+
+- 第 1 項：結算時機偏差已修正（第 1–9 題 2500ms、第 10 題 1100ms，1099/1100ms 邊界測試）。Codex 指出摘要未明列手動取消計時／防連點個別結果；驗收者補註：`nextButton.test.mjs` 4 項測試實際涵蓋手動點擊取消原計時與連點三次只跳一題，npm test 60/60 親跑通過。
+- 第 2 項：共用同步協調器＋3 項 mock 整合測試；真實瀏覽器斷網未測，不得宣稱實際離線補傳已通過。
+- 第 3 項：整數對戰補解說（textContent），另兩款原已四項齊全，新增 review 測試 2 項。
+- 第 4 項：四份 CSS 44px 與溢出處理屬靜態改善證據；真機未測。
+- 第 5 項：recordSummary 純函式＋4 項測試，彙總標上限 500 筆，不代表完整歷史。
+- 第 6 項：待使用者提供檔案，不阻塞結案，未編造。
+- 整體 60/60（基準 49/49），未改 firestore.rules／雲端結構／部署設定；尚未合併或部署。
+- 剩餘風險：真實斷網、手機真機、Windows 本機 Emulator（不得記為通過）仍待驗證。
+- 依據限制：Codex 未獨立讀檔、檢查 diff 或重跑測試（讀檔工具無法啟動），依原計畫與驗收證據摘要判定。
