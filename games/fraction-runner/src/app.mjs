@@ -2,6 +2,10 @@ import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
+  bindPendingSyncLifecycle,
+  createPendingSyncCoordinator,
+} from "../../../shared/records/syncCoordinator.mjs";
+import {
   downloadCsvFile,
   formatDateTimeTw,
   formatLocalDateKey,
@@ -56,7 +60,6 @@ let roundSaved = false;
 let wrongItems = [];
 let answeredCount = 0;
 let correctCount = 0;
-let isSyncing = false;
 
 function clearPendingTimeout() {
   if (pendingTimeoutId) {
@@ -327,30 +330,25 @@ async function syncCloudRecord(record) {
   }
 }
 
-async function syncPendingRecords(isManual = false) {
-  if (isSyncing) return;
-  const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  if (pendingRecords.length === 0) {
-    if (isManual) recordsStatus.textContent = "所有本機紀錄都已同步。";
-    return;
-  }
+const pendingSync = createPendingSyncCoordinator({
+  loadRecords,
+  syncRecord: syncCloudRecord,
+  onSyncStart: () => {
+    if (resyncButton) resyncButton.disabled = true;
+  },
+  onSyncEnd: () => {
+    if (resyncButton) {
+      const hasPending = loadRecords().some((record) => record.cloudStatus !== "synced");
+      resyncButton.disabled = !hasPending;
+    }
+  },
+  onStatus: (message) => {
+    recordsStatus.textContent = message;
+  },
+});
 
-  isSyncing = true;
-  if (resyncButton) resyncButton.disabled = true;
-  let successCount = 0;
-  try {
-    for (const record of pendingRecords.slice(0, 5)) {
-      if (await syncCloudRecord(record)) successCount += 1;
-    }
-    if (isManual) {
-      recordsStatus.textContent = successCount > 0
-        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
-        : "目前仍無法同步，請確認網路連線後再試。";
-    }
-  } finally {
-    isSyncing = false;
-    if (resyncButton) resyncButton.disabled = false;
-  }
+function syncPendingRecords(isManual = false) {
+  return pendingSync.syncPending(isManual);
 }
 
 function renderRecords() {
@@ -358,7 +356,7 @@ function renderRecords() {
   recordsList.replaceChildren();
   exportRecordsButton.disabled = records.length === 0;
   const hasPending = records.some((record) => record.cloudStatus !== "synced");
-  if (resyncButton) resyncButton.disabled = isSyncing || !hasPending;
+  if (resyncButton) resyncButton.disabled = pendingSync.isSyncing() || !hasPending;
 
   if (records.length === 0) {
     recordsStatus.textContent = "完成一回合後會在這裡留下紀錄。";
@@ -437,14 +435,13 @@ roundSecondsSelect.addEventListener("change", () => {
 });
 if (resyncButton) resyncButton.addEventListener("click", () => syncPendingRecords(true));
 exportRecordsButton.addEventListener("click", exportRecords);
-window.addEventListener("online", () => syncPendingRecords(false));
 document.addEventListener("keydown", handleKeydown);
 
 const prefilledClass = readPrefilledClassCode();
 if (prefilledClass) classCodeInput.value = prefilledClass;
 
 renderRecords();
-syncPendingRecords(false);
+bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });
 resetGame();
 
 if ("serviceWorker" in navigator) {

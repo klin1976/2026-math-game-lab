@@ -1,6 +1,10 @@
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
+  bindPendingSyncLifecycle,
+  createPendingSyncCoordinator,
+} from "../../../shared/records/syncCoordinator.mjs";
+import {
   downloadCsvFile,
   formatDateTimeTw,
   formatLocalDateKey,
@@ -22,6 +26,8 @@ const CELL = 40;
 const PADDING = 44;
 const SVG_SIZE = 480;
 const TOTAL_ROUNDS = 10;
+export const AUTO_ADVANCE_MS = 2500;
+export const SETTLE_DELAY_MS = 1100;
 
 const elements = {
   grid: document.querySelector("#grid"),
@@ -57,7 +63,6 @@ let activeRoster = readRoster();
 let roundSaved = false;
 let pendingTimeoutId = null;
 let wrongItems = [];
-let isSyncing = false;
 
 function clearPendingTimeout() {
   if (pendingTimeoutId !== null) {
@@ -154,13 +159,13 @@ function handleChoice(button, choice) {
     pendingTimeoutId = window.setTimeout(() => {
       pendingTimeoutId = null;
       endGame();
-    }, 1100);
+    }, SETTLE_DELAY_MS);
   } else {
     elements.nextButton.disabled = false;
     pendingTimeoutId = window.setTimeout(() => {
       pendingTimeoutId = null;
       nextRound();
-    }, 1100);
+    }, AUTO_ADVANCE_MS);
   }
 }
 
@@ -263,30 +268,25 @@ async function syncCloudRecord(record) {
   }
 }
 
-async function syncPendingRecords(isManual = false) {
-  if (isSyncing) return;
-  const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  if (pendingRecords.length === 0) {
-    if (isManual) elements.recordsStatus.textContent = "所有本機紀錄都已同步。";
-    return;
-  }
+const pendingSync = createPendingSyncCoordinator({
+  loadRecords,
+  syncRecord: syncCloudRecord,
+  onSyncStart: () => {
+    if (elements.resyncButton) elements.resyncButton.disabled = true;
+  },
+  onSyncEnd: () => {
+    if (elements.resyncButton) {
+      const hasPending = loadRecords().some((record) => record.cloudStatus !== "synced");
+      elements.resyncButton.disabled = !hasPending;
+    }
+  },
+  onStatus: (message) => {
+    elements.recordsStatus.textContent = message;
+  },
+});
 
-  isSyncing = true;
-  if (elements.resyncButton) elements.resyncButton.disabled = true;
-  let successCount = 0;
-  try {
-    for (const record of pendingRecords.slice(0, 5)) {
-      if (await syncCloudRecord(record)) successCount += 1;
-    }
-    if (isManual) {
-      elements.recordsStatus.textContent = successCount > 0
-        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
-        : "目前仍無法同步，請確認網路連線後再試。";
-    }
-  } finally {
-    isSyncing = false;
-    if (elements.resyncButton) elements.resyncButton.disabled = false;
-  }
+function syncPendingRecords(isManual = false) {
+  return pendingSync.syncPending(isManual);
 }
 
 function renderRecords() {
@@ -294,7 +294,7 @@ function renderRecords() {
   elements.recordsList.replaceChildren();
   elements.exportRecordsButton.disabled = records.length === 0;
   const hasPending = records.some((record) => record.cloudStatus !== "synced");
-  if (elements.resyncButton) elements.resyncButton.disabled = isSyncing || !hasPending;
+  if (elements.resyncButton) elements.resyncButton.disabled = pendingSync.isSyncing() || !hasPending;
 
   if (records.length === 0) {
     elements.recordsStatus.textContent = "完成一回合後會在這裡留下最近成績。";
@@ -511,14 +511,13 @@ elements.startButton.addEventListener("click", startGame);
 elements.nextButton.addEventListener("click", nextRound);
 if (elements.resyncButton) elements.resyncButton.addEventListener("click", () => syncPendingRecords(true));
 elements.exportRecordsButton.addEventListener("click", exportRecords);
-window.addEventListener("online", () => syncPendingRecords(false));
 document.addEventListener("keydown", handleKeydown);
 
 const prefilledClass = readPrefilledClassCode();
 if (prefilledClass) elements.classCode.value = prefilledClass;
 
 renderRecords();
-syncPendingRecords(false);
+bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });
 updateStats();
 elements.nextButton.disabled = true;
 elements.feedback.textContent = "輸入班級代碼與座號後開始 10 題挑戰。（支援鍵盤 1–4 選答）";

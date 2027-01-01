@@ -16,6 +16,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -33,7 +39,8 @@ body {
   right: 14px;
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 8px 12px;
   border: 2px solid rgba(255, 255, 255, 0.72);
   border-radius: 8px;
@@ -141,7 +148,9 @@ h1 {
 
 input,
 select {
+  min-height: 44px;
   min-width: min(230px, calc(100vw - 64px));
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px 12px;
@@ -155,6 +164,8 @@ select {
 }
 
 button {
+  min-height: 44px;
+  min-width: 44px;
   border: 0;
   border-radius: 8px;
   padding: 11px 18px;
@@ -228,7 +239,13 @@ select:disabled {
   animation: runner-idle 1400ms ease-in-out infinite;
 }
 
-.runner-body {
+.runner-html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
   top: 29px;
   left: 21px;
   width: 20px;
@@ -259,7 +276,13 @@ select:disabled {
 }
 
 .runner.is-running .runner-head,
-.runner.is-running .runner-body {
+.runner.is-running .runner-html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
   animation: runner-bounce 360ms ease-in-out infinite;
 }
 
@@ -340,6 +363,7 @@ select:disabled {
   margin: 0;
   font-size: clamp(1.55rem, 4vw, 2.6rem);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .records-heading h2 {
@@ -355,11 +379,13 @@ select:disabled {
 
 .answer-button {
   min-height: 76px;
+  min-width: 44px;
   border: 2px solid var(--line);
   color: var(--ink);
   background: white;
   box-shadow: var(--shadow);
   font-size: clamp(1.1rem, 3vw, 1.55rem);
+  overflow-wrap: anywhere;
 }
 
 .answer-button:hover,
@@ -388,6 +414,7 @@ select:disabled {
 .records-status {
   margin: 0;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 #feedback {
@@ -463,9 +490,9 @@ select:disabled {
   .home-link {
     top: 8px;
     right: 8px;
-    min-height: 34px;
-    padding: 6px 9px;
-    font-size: 0.8rem;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
   }
 
   .score-board,

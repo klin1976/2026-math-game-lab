@@ -9,6 +9,10 @@ import {
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
+  bindPendingSyncLifecycle,
+  createPendingSyncCoordinator,
+} from "../../../shared/records/syncCoordinator.mjs";
+import {
   downloadCsvFile,
   formatDateTimeTw,
   formatLocalDateKey,
@@ -62,7 +66,6 @@ let hasSavedRecord = false;
 let activeRoster = readRoster();
 let pendingTimeoutId = null;
 let wrongItems = [];
-let isSyncing = false;
 
 const prefilledClass = readPrefilledClassCode();
 if (prefilledClass) {
@@ -78,8 +81,6 @@ function clearPendingTimeout() {
 }
 
 render();
-renderRecords();
-syncPendingRecords(false);
 
 elements.answerButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -105,7 +106,6 @@ if (elements.resyncRecords) {
   elements.resyncRecords.addEventListener("click", () => syncPendingRecords(true));
 }
 elements.exportRecords.addEventListener("click", exportRecords);
-window.addEventListener("online", () => syncPendingRecords(false));
 document.addEventListener("keydown", handleKeydown);
 
 [...elements.levelInputs, ...elements.operationInputs, elements.roundCount].forEach((input) => {
@@ -138,6 +138,7 @@ function answerQuestion(selectedAnswer, button) {
       text: currentQuestion.text,
       selected: selectedAnswer,
       answer: currentQuestion.answer,
+      explanation: currentQuestion.explanation ?? "暫無解說",
     });
   }
   appendLog(wasCorrect, selectedAnswer);
@@ -245,7 +246,15 @@ function renderReview() {
   const fragment = document.createDocumentFragment();
   for (const item of wrongItems) {
     const li = document.createElement("li");
-    li.textContent = `${item.text} = ${item.answer}（你選：${item.selected}）`;
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    const questionText = item.text ?? "未記錄題目";
+    const selectedText = item.selected ?? "未記錄作答";
+    const answerText = item.answer ?? "未記錄正解";
+    const explanationText = item.explanation || "暫無解說";
+    title.textContent = `${questionText}（你選：${selectedText}，正解：${answerText}）`;
+    detail.textContent = explanationText;
+    li.append(title, detail);
     fragment.append(li);
   }
   elements.reviewList.append(fragment);
@@ -336,30 +345,25 @@ async function syncCloudRecord(record) {
   }
 }
 
-async function syncPendingRecords(isManual = false) {
-  if (isSyncing) return;
-  const pendingRecords = loadRecords().filter((record) => record.cloudStatus !== "synced");
-  if (pendingRecords.length === 0) {
-    if (isManual) elements.recordsStatus.textContent = "所有本機紀錄都已同步。";
-    return;
-  }
+const pendingSync = createPendingSyncCoordinator({
+  loadRecords,
+  syncRecord: syncCloudRecord,
+  onSyncStart: () => {
+    if (elements.resyncRecords) elements.resyncRecords.disabled = true;
+  },
+  onSyncEnd: () => {
+    if (elements.resyncRecords) {
+      const hasPending = loadRecords().some((record) => record.cloudStatus !== "synced");
+      elements.resyncRecords.disabled = !hasPending;
+    }
+  },
+  onStatus: (message) => {
+    elements.recordsStatus.textContent = message;
+  },
+});
 
-  isSyncing = true;
-  if (elements.resyncRecords) elements.resyncRecords.disabled = true;
-  let successCount = 0;
-  try {
-    for (const record of pendingRecords.slice(0, 5)) {
-      if (await syncCloudRecord(record)) successCount += 1;
-    }
-    if (isManual) {
-      elements.recordsStatus.textContent = successCount > 0
-        ? `補傳完成：已同步 ${successCount} 筆紀錄。`
-        : "目前仍無法同步，請確認網路連線後再試。";
-    }
-  } finally {
-    isSyncing = false;
-    if (elements.resyncRecords) elements.resyncRecords.disabled = false;
-  }
+function syncPendingRecords(isManual = false) {
+  return pendingSync.syncPending(isManual);
 }
 
 function renderRecords() {
@@ -367,7 +371,7 @@ function renderRecords() {
   elements.recordsList.replaceChildren();
   elements.exportRecords.disabled = records.length === 0;
   const hasPending = records.some((record) => record.cloudStatus !== "synced");
-  if (elements.resyncRecords) elements.resyncRecords.disabled = isSyncing || !hasPending;
+  if (elements.resyncRecords) elements.resyncRecords.disabled = pendingSync.isSyncing() || !hasPending;
 
   if (records.length === 0) {
     elements.recordsStatus.textContent = "完成一局後會在這裡留下最近成績。";
@@ -444,3 +448,6 @@ function handleKeydown(event) {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("../../sw.js").catch(() => {});
 }
+
+renderRecords();
+bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });
