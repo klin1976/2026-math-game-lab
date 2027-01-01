@@ -117,7 +117,8 @@ export function saveLastClassCode(classCode, storage = globalThis.localStorage) 
 }
 
 export function downloadCsvFile(filename, csvText) {
-  const blob = new Blob(["\ufeff", csvText], { type: "text/csv;charset=utf-8" });
+  const content = String(csvText ?? "");
+  const blob = new Blob(content.startsWith("\ufeff") ? [content] : ["\ufeff", content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

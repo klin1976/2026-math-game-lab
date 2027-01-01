@@ -16,6 +16,7 @@ const results = [
   { gameId: "fraction-runner", score: 40, mode: "mixed", roundSeconds: 30, bestStreak: 3, correct: 6, answered: 7 },
   { gameId: "integer-battle", score: 700, level: "normal", operations: "add", result: "victory", ...rounds },
   { gameId: "geometry-grid", score: 70, topicCounts: { area: 3, perimeter: 3, coordinate: 4 }, ...rounds },
+  { gameId: "decimal-percent", score: 130, topicCounts: { decimalArithmetic: 4, percentConversion: 3, discount: 3 }, ...rounds },
 ];
 
 let env;
@@ -62,6 +63,44 @@ test("拒絕遊戲端寫入負分", async () => {
   const db = env.unauthenticatedContext().firestore();
   const invalid = { ...payload(results[0], 0), score: -1 };
   await assertFails(setDoc(doc(db, "gameResults", "invalid-score"), invalid));
+});
+
+test("拒絕超過各遊戲合理上限的分數", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(db, "gameResults", "geo-overcap"), { ...payload(results[2], 1), score: 121 }));
+  await assertFails(setDoc(doc(db, "gameResults", "dec-overcap"), { ...payload(results[3], 2), score: 221 }));
+  await assertFails(setDoc(doc(db, "gameResults", "int-overcap"), { ...payload(results[1], 3), score: 2001 }));
+  await assertFails(setDoc(doc(db, "gameResults", "frac-overcap"), { ...payload(results[0], 4), score: 50001 }));
+});
+
+test("拒絕 accuracy 與 correct/answered 不一致的成績", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const base = payload(results[2], 5);
+  const inconsistent = {
+    ...base,
+    details: { ...base.details, correct: 7, answered: 10, accuracy: 90 },
+  };
+  await assertFails(setDoc(doc(db, "gameResults", "inconsistent-accuracy"), inconsistent));
+});
+
+test("相容舊格式 fraction-runner（缺少 correct/answered/accuracy）", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const legacy = {
+    schemaVersion: 1,
+    gameId: "fraction-runner",
+    classCode,
+    seatNumber: "08",
+    score: 50,
+    finishedAtIso: new Date(Date.UTC(2026, 5, 15, 8, 6)).toISOString(),
+    createdAt: serverTimestamp(),
+    source: "github-pages",
+    details: {
+      mode: "mixed",
+      roundSeconds: 60,
+      bestStreak: 4,
+    },
+  };
+  await assertSucceeds(setDoc(doc(db, "gameResults", "legacy-fraction"), legacy));
 });
 
 test("未登入與已登入非教師皆無法讀取單筆或依班級查詢", async () => {

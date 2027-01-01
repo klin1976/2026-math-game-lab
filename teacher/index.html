@@ -6,6 +6,7 @@
     <title>教師成績總覽</title>
     <link rel="manifest" href="../manifest.json">
     <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="../shared/pwa/updateBanner.css">
   </head>
   <body>
     <a class="home-link" href="../">← 回到數學遊戲入口</a>
@@ -32,6 +33,7 @@
           <option value="fraction-runner">分數跑者</option>
           <option value="integer-battle">整數對戰</option>
           <option value="geometry-grid">幾何方格挑戰</option>
+          <option value="decimal-percent">小數與百分率</option>
         </select>
 
         <label for="dateFromFilter">開始日期</label>
@@ -50,6 +52,7 @@
           <button id="copyFractionLink" type="button" class="secondary">複製分數跑者連結</button>
           <button id="copyIntegerLink" type="button" class="secondary">複製整數對戰連結</button>
           <button id="copyGeometryLink" type="button" class="secondary">複製幾何方格連結</button>
+          <button id="copyDecimalLink" type="button" class="secondary">複製小數百分率連結</button>
         </div>
       </section>
 
@@ -74,8 +77,14 @@
 
       <section id="weaknessSection" class="weakness-section" aria-label="各遊戲表現彙總" hidden>
         <div class="weakness-header">
-          <h2>各遊戲表現彙總</h2>
-          <p class="weakness-note">統計來自目前篩選查詢結果（單次查詢上限 500 筆）；不同遊戲滿分尺度不同，請依遊戲分別判讀。目前雲端紀錄無逐題對錯資料，暫不計算題型錯誤率。</p>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <h2>各遊戲表現彙總</h2>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span id="reportCountNote" class="weakness-note">目前篩選共 0 筆</span>
+              <button id="exportReportButton" type="button" class="secondary" disabled>匯出班級報表 CSV</button>
+            </div>
+          </div>
+          <p class="weakness-note">統計與班級報表皆來自目前篩選查詢結果（單次查詢上限 500 筆）；不同遊戲滿分尺度不同，請依遊戲分別判讀。目前雲端紀錄無逐題對錯資料，暫不計算題型錯誤率。</p>
         </div>
         <div id="weaknessGrid" class="weakness-grid"></div>
       </section>

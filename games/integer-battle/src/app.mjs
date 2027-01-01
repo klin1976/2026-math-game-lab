@@ -6,7 +6,9 @@ import {
   sanitizeOperations,
   sanitizeTotalRounds,
 } from "./integerBattleCore.mjs";
+import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
   bindPendingSyncLifecycle,
@@ -50,6 +52,7 @@ const elements = {
   roundCountValue: document.querySelector("#round-count-value"),
   newGame: document.querySelector("#new-game"),
   pause: document.querySelector("#pause"),
+  soundToggle: document.querySelector("#sound-toggle"),
   log: document.querySelector("#battle-log"),
   reviewPanel: document.querySelector("#review-panel"),
   reviewList: document.querySelector("#review-list"),
@@ -60,6 +63,7 @@ const elements = {
 };
 
 let state = createInitialState(readSettings());
+const sound = getSharedSoundManager();
 let currentQuestion = makeQuestion(state);
 let isPaused = false;
 let hasSavedRecord = false;
@@ -129,6 +133,10 @@ function answerQuestion(selectedAnswer, button) {
 
   const wasCorrect = selectedAnswer === currentQuestion.answer;
   state = applyAnswer(state, currentQuestion, selectedAnswer);
+  if (state.answered === 1 && !state.isOver) {
+    setUpdatePromptSuppressed(true);
+  }
+  sound.playAnswer({ correct: wasCorrect, streak: state.streak });
 
   button.classList.add(wasCorrect ? "correct" : "wrong");
   elements.feedback.classList.toggle("bad", !wasCorrect);
@@ -170,6 +178,7 @@ function startNewGame() {
   state = createInitialState(readSettings());
   currentQuestion = makeQuestion(state);
   isPaused = false;
+  setUpdatePromptSuppressed(false);
   hasSavedRecord = false;
   wrongItems = [];
   if (elements.reviewPanel) elements.reviewPanel.hidden = true;
@@ -262,6 +271,8 @@ function renderReview() {
 }
 
 function renderGameOver() {
+  setUpdatePromptSuppressed(false);
+  sound.playFinish();
   const won = state.result === "victory";
   elements.feedback.classList.toggle("bad", !won);
   elements.feedback.textContent = won ? "勝利！" : "挑戰失敗";
@@ -445,9 +456,8 @@ function handleKeydown(event) {
   }
 }
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("../../sw.js").catch(() => {});
-}
+sound.bindToggleButton(elements.soundToggle);
+initPwaUpdates("../../sw.js");
 
 renderRecords();
 bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });

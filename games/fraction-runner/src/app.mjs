@@ -1,5 +1,7 @@
 import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
+import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
   bindPendingSyncLifecycle,
@@ -31,6 +33,8 @@ const modeSelect = document.querySelector("#modeSelect");
 const roundSecondsSelect = document.querySelector("#roundSecondsSelect");
 const startButton = document.querySelector("#startButton");
 const resetButton = document.querySelector("#resetButton");
+const soundToggle = document.querySelector("#soundToggle");
+const sound = getSharedSoundManager();
 const runner = document.querySelector("#runner");
 const questionType = document.querySelector("#questionType");
 const questionText = document.querySelector("#questionText");
@@ -117,11 +121,13 @@ function endRound() {
 
   clearPendingTimeout();
   playing = false;
+  setUpdatePromptSuppressed(false);
   updateRunnerMotion();
   stopTimer();
   setSettingsDisabled(false);
   saveRoundRecord();
   renderReview();
+  sound.playFinish();
   questionType.textContent = "本回合結束";
   questionText.textContent = `你得到 ${score} 分，答對 ${correctCount} / ${answeredCount} 題，正確率 ${getAccuracy()}%，最高連勝 ${bestStreak} 題。`;
   clearAnswers();
@@ -168,6 +174,7 @@ function handleAnswer(button) {
     progress += 1;
     button.classList.add("correct");
     setFeedback("答對了，往前衝！", currentQuestion.explanation);
+    sound.playAnswer({ correct: true, streak });
   } else {
     streak = 0;
     progress = Math.max(0, progress - 1);
@@ -179,6 +186,7 @@ function handleAnswer(button) {
       explanation: currentQuestion.explanation,
     });
     setFeedback(`再想一次，正確答案是 ${currentQuestion.answer}。`, currentQuestion.explanation);
+    sound.playAnswer({ correct: false, streak: 0 });
   }
 
   updateStats();
@@ -211,6 +219,7 @@ function resetGame() {
   timeLeft = getSelectedRoundSeconds();
   currentQuestion = null;
   playing = false;
+  setUpdatePromptSuppressed(false);
   roundSaved = false;
   if (reviewPanel) reviewPanel.hidden = true;
   updateRunnerMotion();
@@ -245,6 +254,7 @@ function startGame() {
   correctCount = 0;
   timeLeft = getSelectedRoundSeconds();
   playing = true;
+  setUpdatePromptSuppressed(true);
   roundSaved = false;
   if (reviewPanel) reviewPanel.hidden = true;
   updateRunnerMotion();
@@ -425,6 +435,7 @@ function handleKeydown(event) {
   }
 }
 
+sound.bindToggleButton(soundToggle);
 startButton.addEventListener("click", startGame);
 resetButton.addEventListener("click", resetGame);
 roundSecondsSelect.addEventListener("change", () => {
@@ -444,6 +455,4 @@ renderRecords();
 bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });
 resetGame();
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("../../sw.js").catch(() => {});
-}
+initPwaUpdates("../../sw.js");

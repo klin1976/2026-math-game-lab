@@ -1,0 +1,424 @@
+import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
+import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
+import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
+import {
+  bindPendingSyncLifecycle,
+  createPendingSyncCoordinator,
+} from "../../../shared/records/syncCoordinator.mjs";
+import {
+  downloadCsvFile,
+  formatDateTimeTw,
+  formatLocalDateKey,
+  normalizeClassCode,
+  normalizeSeatNumber,
+  readPrefilledClassCode,
+  saveLastClassCode,
+} from "../../../shared/records/recordUtils.mjs";
+import {
+  TOTAL_ROUNDS,
+  calculateScoreGain,
+  createDeck,
+  isCorrectOption,
+} from "./decimalPercentCore.mjs";
+import {
+  createRecord,
+  loadRecords,
+  recordsToCsv,
+  saveRecord,
+  updateRecordCloudStatus,
+} from "./localRecords.mjs";
+
+export const AUTO_ADVANCE_MS = 2500;
+export const SETTLE_DELAY_MS = 1100;
+
+const elements = {
+  score: document.querySelector("#score"),
+  streak: document.querySelector("#streak"),
+  accuracy: document.querySelector("#accuracy"),
+  classCode: document.querySelector("#classCodeInput"),
+  seatNumber: document.querySelector("#seatNumberInput"),
+  startButton: document.querySelector("#startButton"),
+  nextButton: document.querySelector("#nextButton"),
+  soundToggle: document.querySelector("#soundToggle"),
+  roundLabel: document.querySelector("#roundLabel"),
+  topicLabel: document.querySelector("#topicLabel"),
+  questionText: document.querySelector("#questionText"),
+  choices: document.querySelector("#choices"),
+  feedback: document.querySelector("#feedback"),
+  reviewPanel: document.querySelector("#reviewPanel"),
+  reviewList: document.querySelector("#reviewList"),
+  recordsList: document.querySelector("#recordsList"),
+  recordsStatus: document.querySelector("#recordsStatus"),
+  resyncButton: document.querySelector("#resyncButton"),
+  exportRecordsButton: document.querySelector("#exportRecordsButton"),
+};
+
+const sound = getSharedSoundManager();
+
+let score = 0;
+let streak = 0;
+let roundNumber = 1;
+let correct = 0;
+let answered = 0;
+let topicCounts = createTopicCounts();
+let deck = [];
+let currentRound = null;
+let answeredCurrentRound = false;
+let playing = false;
+let activeRoster = readRoster();
+let roundSaved = false;
+let pendingTimeoutId = null;
+let wrongItems = [];
+
+function clearPendingTimeout() {
+  if (pendingTimeoutId !== null) {
+    window.clearTimeout(pendingTimeoutId);
+    pendingTimeoutId = null;
+  }
+}
+
+function startGame() {
+  activeRoster = readRoster();
+  if (!activeRoster.classCode || !activeRoster.seatNumber) {
+    elements.feedback.textContent = "請先輸入班級代碼與座號。";
+    (activeRoster.classCode ? elements.seatNumber : elements.classCode).focus();
+    return;
+  }
+
+  saveLastClassCode(activeRoster.classCode);
+  clearPendingTimeout();
+  score = 0;
+  streak = 0;
+  roundNumber = 1;
+  correct = 0;
+  answered = 0;
+  wrongItems = [];
+  topicCounts = createTopicCounts();
+  deck = createDeck();
+  playing = true;
+  roundSaved = false;
+  setUpdatePromptSuppressed(true);
+  if (elements.reviewPanel) elements.reviewPanel.hidden = true;
+  setSettingsDisabled(true);
+  updateStats();
+  startRound();
+}
+
+function startRound() {
+  clearPendingTimeout();
+  currentRound = deck[roundNumber - 1];
+  answeredCurrentRound = false;
+  countTopic(currentRound.topic);
+  elements.roundLabel.textContent = `第 ${roundNumber} / ${TOTAL_ROUNDS} 題`;
+  elements.topicLabel.textContent = currentRound.topicLabel;
+  elements.questionText.textContent = currentRound.questionText;
+  elements.feedback.textContent = "選一個答案吧。（支援鍵盤 1–4 選答）";
+  elements.feedback.className = "feedback";
+  elements.nextButton.disabled = true;
+  renderChoices(currentRound);
+}
+
+function renderChoices(round) {
+  elements.choices.replaceChildren();
+  round.options.forEach((option, index) => {
+    const button = document.createElement("button");
+    button.className = "choice-button";
+    button.type = "button";
+    button.dataset.keyIndex = String(index + 1);
+    button.dataset.value = String(option.value);
+    button.textContent = option.label;
+    button.addEventListener("click", () => handleChoice(button, option));
+    elements.choices.append(button);
+  });
+}
+
+function handleChoice(button, option) {
+  if (!playing || answeredCurrentRound) return;
+
+  answeredCurrentRound = true;
+  answered += 1;
+
+  const isCorrect = isCorrectOption(currentRound, option.value);
+  if (isCorrect) {
+    correct += 1;
+    score += calculateScoreGain(streak);
+    streak += 1;
+    button.classList.add("correct");
+    elements.feedback.textContent = `答對了！${currentRound.explanation}`;
+    elements.feedback.className = "feedback good";
+    sound.playAnswer({ correct: true, streak });
+  } else {
+    streak = 0;
+    button.classList.add("wrong");
+    for (const choiceBtn of elements.choices.querySelectorAll("button")) {
+      if (Number(choiceBtn.dataset.value) === currentRound.answerValue) {
+        choiceBtn.classList.add("correct");
+      }
+    }
+    wrongItems.push({
+      questionText: currentRound.questionText,
+      selected: option.label,
+      answer: currentRound.answerText,
+      explanation: currentRound.explanation,
+    });
+    elements.feedback.textContent = `正確答案是 ${currentRound.answerText}。${currentRound.explanation}`;
+    elements.feedback.className = "feedback bad";
+    sound.playAnswer({ correct: false, streak: 0 });
+  }
+
+  disableChoices();
+  updateStats();
+  clearPendingTimeout();
+
+  if (roundNumber >= TOTAL_ROUNDS) {
+    pendingTimeoutId = window.setTimeout(() => {
+      pendingTimeoutId = null;
+      endGame();
+    }, SETTLE_DELAY_MS);
+  } else {
+    elements.nextButton.disabled = false;
+    pendingTimeoutId = window.setTimeout(() => {
+      pendingTimeoutId = null;
+      nextRound();
+    }, AUTO_ADVANCE_MS);
+  }
+}
+
+function disableChoices() {
+  for (const button of elements.choices.querySelectorAll("button")) {
+    button.disabled = true;
+  }
+}
+
+function nextRound() {
+  if (!playing || !answeredCurrentRound || roundNumber >= TOTAL_ROUNDS) return;
+  clearPendingTimeout();
+  roundNumber += 1;
+  startRound();
+}
+
+function renderReview() {
+  if (!elements.reviewPanel || !elements.reviewList) return;
+  elements.reviewList.replaceChildren();
+  if (wrongItems.length === 0) {
+    elements.reviewPanel.hidden = true;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  for (const item of wrongItems) {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    title.textContent = `${item.questionText}（你選：${item.selected}，正解：${item.answer}）`;
+    detail.textContent = item.explanation;
+    li.append(title, detail);
+    fragment.append(li);
+  }
+  elements.reviewList.append(fragment);
+  elements.reviewPanel.hidden = false;
+}
+
+function endGame() {
+  if (!playing && roundSaved) return;
+
+  clearPendingTimeout();
+  playing = false;
+  setUpdatePromptSuppressed(false);
+  setSettingsDisabled(false);
+  elements.nextButton.disabled = true;
+  elements.questionText.textContent = `你得到 ${score} 分，答對 ${correct} / ${answered} 題，正確率 ${getAccuracy()}%。`;
+  elements.feedback.textContent = "完成一回合，可以再開始下一回合。";
+  elements.feedback.className = "feedback good";
+  elements.choices.replaceChildren();
+  sound.playFinish();
+  renderReview();
+  saveRoundRecord();
+}
+
+function saveRoundRecord() {
+  if (roundSaved) return;
+
+  const record = createRecord({
+    classCode: activeRoster.classCode,
+    seatNumber: activeRoster.seatNumber,
+    totalRounds: TOTAL_ROUNDS,
+    score,
+    correct,
+    answered,
+    accuracy: getAccuracy(),
+    topicCounts,
+  });
+
+  if (!record) return;
+
+  try {
+    saveRecord(record);
+    roundSaved = true;
+    renderRecords();
+    syncCloudRecord(record);
+  } catch {
+    elements.recordsStatus.textContent = "本機瀏覽器暫時無法儲存紀錄。";
+  }
+}
+
+async function syncCloudRecord(record) {
+  try {
+    const result = await uploadGameResult(record);
+    if (result.ok) {
+      updateRecordCloudStatus(record, "synced", result.id);
+      renderRecords();
+      elements.recordsStatus.textContent = "已同步到教師雲端紀錄。";
+      return true;
+    }
+
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    elements.recordsStatus.textContent = "已保存在本機，雲端資料格式需要稍後檢查。";
+    return false;
+  } catch (error) {
+    updateRecordCloudStatus(record, "failed");
+    renderRecords();
+    elements.recordsStatus.textContent = error instanceof FirebaseNotConfiguredError
+      ? "已保存在本機；Firebase 設定完成後可同步到教師雲端紀錄。"
+      : "已保存在本機，雲端暫時無法同步。";
+    return false;
+  }
+}
+
+const pendingSync = createPendingSyncCoordinator({
+  loadRecords,
+  syncRecord: syncCloudRecord,
+  onSyncStart: () => {
+    if (elements.resyncButton) elements.resyncButton.disabled = true;
+  },
+  onSyncEnd: () => {
+    if (elements.resyncButton) {
+      const hasPending = loadRecords().some((record) => record.cloudStatus !== "synced");
+      elements.resyncButton.disabled = !hasPending;
+    }
+  },
+  onStatus: (message) => {
+    elements.recordsStatus.textContent = message;
+  },
+});
+
+function syncPendingRecords(isManual = false) {
+  return pendingSync.syncPending(isManual);
+}
+
+function renderRecords() {
+  const records = loadRecords();
+  elements.recordsList.replaceChildren();
+  elements.exportRecordsButton.disabled = records.length === 0;
+  const hasPending = records.some((record) => record.cloudStatus !== "synced");
+  if (elements.resyncButton) elements.resyncButton.disabled = pendingSync.isSyncing() || !hasPending;
+
+  if (records.length === 0) {
+    elements.recordsStatus.textContent = "完成一回合後會在這裡留下最近成績。";
+    return;
+  }
+
+  elements.recordsStatus.textContent = `已保留最近 ${records.length} 筆紀錄。`;
+  const fragment = document.createDocumentFragment();
+
+  for (const record of records) {
+    const item = document.createElement("li");
+    const identity = document.createElement("strong");
+    const summary = document.createElement("span");
+    const finishedAt = document.createElement("time");
+
+    identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
+    summary.textContent = `${record.score} 分，答對 ${record.correct} / ${record.answered} 題，正確率 ${record.accuracy}%${getCloudStatusText(record)}`;
+    finishedAt.dateTime = record.finishedAt;
+    finishedAt.textContent = formatDateTimeTw(record.finishedAt);
+
+    item.append(identity, summary, finishedAt);
+    fragment.append(item);
+  }
+
+  elements.recordsList.append(fragment);
+}
+
+function exportRecords() {
+  const records = loadRecords();
+  if (records.length === 0) return;
+  downloadCsvFile(`小數與百分率成績-${formatLocalDateKey()}.csv`, recordsToCsv(records));
+}
+
+function readRoster() {
+  const classCode = normalizeClassCode(elements.classCode.value);
+  const seatNumber = normalizeSeatNumber(elements.seatNumber.value);
+  elements.classCode.value = classCode;
+  elements.seatNumber.value = seatNumber;
+  return { classCode, seatNumber };
+}
+
+function setSettingsDisabled(disabled) {
+  elements.classCode.disabled = disabled;
+  elements.seatNumber.disabled = disabled;
+  elements.startButton.disabled = disabled;
+}
+
+function updateStats() {
+  elements.score.textContent = String(score);
+  elements.streak.textContent = String(streak);
+  elements.accuracy.textContent = `${getAccuracy()}%`;
+}
+
+function getAccuracy() {
+  if (!answered) return 0;
+  return Math.round((correct / answered) * 100);
+}
+
+function createTopicCounts() {
+  return { decimalArithmetic: 0, percentConversion: 0, discount: 0 };
+}
+
+function countTopic(topic) {
+  if (topic === "decimalArithmetic") topicCounts.decimalArithmetic += 1;
+  else if (topic === "percentConversion") topicCounts.percentConversion += 1;
+  else topicCounts.discount += 1;
+}
+
+function getCloudStatusText(record) {
+  if (record.cloudStatus === "synced") return "，已同步";
+  if (record.cloudStatus === "failed") return "，待同步";
+  return "";
+}
+
+function handleKeydown(event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    if (event.key === "Enter" && !playing) startGame();
+    return;
+  }
+  if (event.key === "Enter") {
+    if (!playing) startGame();
+    else if (answeredCurrentRound && roundNumber < TOTAL_ROUNDS) nextRound();
+    return;
+  }
+  if (!playing || answeredCurrentRound) return;
+  const idx = Number(event.key);
+  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
+    const button = elements.choices.querySelector(`button[data-key-index="${idx}"]`);
+    if (button && !button.disabled) button.click();
+  }
+}
+
+sound.bindToggleButton(elements.soundToggle);
+elements.startButton.addEventListener("click", startGame);
+elements.nextButton.addEventListener("click", nextRound);
+if (elements.resyncButton) elements.resyncButton.addEventListener("click", () => syncPendingRecords(true));
+elements.exportRecordsButton.addEventListener("click", exportRecords);
+document.addEventListener("keydown", handleKeydown);
+
+const prefilledClass = readPrefilledClassCode();
+if (prefilledClass) elements.classCode.value = prefilledClass;
+
+renderRecords();
+bindPendingSyncLifecycle({ coordinator: pendingSync, target: window, autoStart: true });
+updateStats();
+elements.nextButton.disabled = true;
+elements.feedback.textContent = "輸入班級代碼與座號後開始 10 題挑戰。（支援鍵盤 1–4 選答）";
+
+initPwaUpdates("../../sw.js");

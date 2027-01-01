@@ -15,6 +15,8 @@ import {
   normalizeClassCode,
   readPrefilledClassCode,
 } from "../../shared/records/recordUtils.mjs";
+import { initPwaUpdates } from "../../shared/pwa/updateClient.mjs";
+import { buildTeacherReportCsv } from "./recordCsv.mjs";
 import { formatMetricValue, summarizeByGame } from "./recordSummary.mjs";
 
 const elements = {
@@ -32,6 +34,7 @@ const elements = {
   copyFractionLink: document.querySelector("#copyFractionLink"),
   copyIntegerLink: document.querySelector("#copyIntegerLink"),
   copyGeometryLink: document.querySelector("#copyGeometryLink"),
+  copyDecimalLink: document.querySelector("#copyDecimalLink"),
   summaryCards: document.querySelector("#summaryCards"),
   summaryTotal: document.querySelector("#summaryTotal"),
   summarySeats: document.querySelector("#summarySeats"),
@@ -39,6 +42,8 @@ const elements = {
   summaryPerformance: document.querySelector("#summaryPerformance"),
   weaknessSection: document.querySelector("#weaknessSection"),
   weaknessGrid: document.querySelector("#weaknessGrid"),
+  reportCountNote: document.querySelector("#reportCountNote"),
+  exportReportButton: document.querySelector("#exportReportButton"),
   sortSelect: document.querySelector("#sortSelect"),
   status: document.querySelector("#status"),
   recordsBody: document.querySelector("#recordsBody"),
@@ -90,6 +95,9 @@ elements.signOutButton.addEventListener("click", async () => {
 elements.classCodeFilter.addEventListener("input", updateShareBar);
 elements.refreshButton.addEventListener("click", refreshRecords);
 elements.exportButton.addEventListener("click", exportRecords);
+if (elements.exportReportButton) {
+  elements.exportReportButton.addEventListener("click", exportClassReport);
+}
 if (elements.sortSelect) elements.sortSelect.addEventListener("change", renderRecords);
 
 if (elements.copyFractionLink) {
@@ -100,6 +108,9 @@ if (elements.copyIntegerLink) {
 }
 if (elements.copyGeometryLink) {
   elements.copyGeometryLink.addEventListener("click", () => copyGameLink("geometry-grid", "幾何方格挑戰"));
+}
+if (elements.copyDecimalLink) {
+  elements.copyDecimalLink.addEventListener("click", () => copyGameLink("decimal-percent", "小數與百分率"));
 }
 
 function updateShareBar() {
@@ -177,6 +188,12 @@ function renderGameSummary() {
   const gameSummaries = summarizeByGame(currentRecords);
   elements.weaknessGrid.replaceChildren();
   elements.weaknessSection.hidden = gameSummaries.length === 0;
+  if (elements.reportCountNote) {
+    elements.reportCountNote.textContent = `目前篩選共 ${currentRecords.length} 筆`;
+  }
+  if (elements.exportReportButton) {
+    elements.exportReportButton.disabled = currentRecords.length === 0 || !currentUser;
+  }
   if (gameSummaries.length === 0) return;
 
   const fragment = document.createDocumentFragment();
@@ -251,6 +268,13 @@ function exportRecords() {
   downloadCsvFile(`教師成績總覽${suffix}-${formatLocalDateKey()}.csv`, recordsToCsv(getSortedRecords()));
 }
 
+function exportClassReport() {
+  if (currentRecords.length === 0) return;
+  const code = normalizeClassCode(elements.classCodeFilter.value);
+  const suffix = code ? `-${code}` : "";
+  downloadCsvFile(`班級報表${suffix}-${formatLocalDateKey()}.csv`, buildTeacherReportCsv(getSortedRecords()));
+}
+
 function readFilters() {
   return {
     classCode: normalizeClassCode(elements.classCodeFilter.value),
@@ -268,6 +292,9 @@ function setControlsDisabled(disabled) {
   elements.refreshButton.disabled = disabled;
   if (elements.sortSelect) elements.sortSelect.disabled = disabled;
   elements.exportButton.disabled = disabled || currentRecords.length === 0;
+  if (elements.exportReportButton) {
+    elements.exportReportButton.disabled = disabled || currentRecords.length === 0;
+  }
 }
 
 function handleError(error) {
@@ -293,6 +320,4 @@ function handleError(error) {
   }
 }
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("../sw.js").catch(() => {});
-}
+initPwaUpdates("../sw.js");

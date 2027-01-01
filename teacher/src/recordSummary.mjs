@@ -1,11 +1,12 @@
 import { GAME_LABELS } from "../../shared/records/cloudRecords.mjs";
 
-const GAME_ORDER = ["fraction-runner", "integer-battle", "geometry-grid"];
+const GAME_ORDER = ["fraction-runner", "integer-battle", "geometry-grid", "decimal-percent"];
 
 const TOPIC_LIMITATIONS = Object.freeze({
   "fraction-runner": "僅含回合模式設定，無逐題對錯資料，無法可靠彙總題型錯誤率。",
   "integer-battle": "僅含難度與運算勾選設定，無逐題對錯資料，無法可靠彙總題型錯誤率。",
   "geometry-grid": "僅含各題型出題數（topicCounts），無各題型答對數，無法可靠彙總題型錯誤率。",
+  "decimal-percent": "僅含各題型出題數（topicCounts），無各題型答對數，無法可靠彙總題型錯誤率。",
 });
 
 function toFiniteNumberOrNull(value) {

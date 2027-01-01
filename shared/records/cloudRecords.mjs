@@ -19,6 +19,7 @@ export const GAME_LABELS = Object.freeze({
   "fraction-runner": "分數跑者",
   "integer-battle": "整數對戰",
   "geometry-grid": "幾何方格挑戰",
+  "decimal-percent": "小數與百分率",
 });
 
 export const FRACTION_MODE_LABELS = Object.freeze({
@@ -171,6 +172,12 @@ export function formatRecordFields(record) {
     detailText = `面${topics.area ?? 0}/周${topics.perimeter ?? 0}/座${topics.coordinate ?? 0}`;
     roundStats = `${details.correct ?? 0}/${details.answered ?? 0}`;
     resultLabel = `${details.accuracy ?? 0}%`;
+  } else if (gameId === "decimal-percent") {
+    modeOrLevel = "固定十題";
+    const topics = details.topicCounts ?? {};
+    detailText = `小${topics.decimalArithmetic ?? 0}/百${topics.percentConversion ?? 0}/折${topics.discount ?? 0}`;
+    roundStats = `${details.correct ?? 0}/${details.answered ?? 0}`;
+    resultLabel = `${details.accuracy ?? 0}%`;
   }
 
   return {
@@ -203,7 +210,7 @@ export function getPerformanceText(record) {
       ? `正確率 ${details.accuracy ?? 0}%，最高連勝 ${details.bestStreak ?? 0}`
       : `最高連勝 ${details.bestStreak ?? 0}`;
   }
-  if (record?.gameId === "integer-battle" || record?.gameId === "geometry-grid") {
+  if (record?.gameId === "integer-battle" || record?.gameId === "geometry-grid" || record?.gameId === "decimal-percent") {
     return `正確率 ${details.accuracy ?? 0}%`;
   }
   return "";
@@ -220,7 +227,7 @@ export function computeClassSummary(records = []) {
     : 0;
 
   const accuracyValues = list
-    .filter((r) => r.gameId === "integer-battle" || r.gameId === "geometry-grid"
+    .filter((r) => r.gameId === "integer-battle" || r.gameId === "geometry-grid" || r.gameId === "decimal-percent"
       || (r.gameId === "fraction-runner" && r.details?.answered > 0))
     .map((r) => Number(r.details?.accuracy))
     .filter((v) => Number.isFinite(v));
@@ -258,7 +265,7 @@ function normalizeRecord(record) {
 }
 
 function normalizeGameId(value) {
-  return ["fraction-runner", "integer-battle", "geometry-grid"].includes(value) ? value : "";
+  return ["fraction-runner", "integer-battle", "geometry-grid", "decimal-percent"].includes(value) ? value : "";
 }
 
 function normalizeDetails(gameId, record) {
@@ -303,6 +310,18 @@ function normalizeDetails(gameId, record) {
     };
   }
 
+  if (gameId === "decimal-percent") {
+    const answered = normalizeNonNegativeInteger(record.answered);
+    const correct = Math.min(answered, normalizeNonNegativeInteger(record.correct));
+    return {
+      totalRounds: normalizePositiveInteger(record.totalRounds, 10),
+      correct,
+      answered,
+      accuracy: normalizePercent(record.accuracy),
+      topicCounts: normalizeDecimalTopicCounts(record.topicCounts),
+    };
+  }
+
   return null;
 }
 
@@ -312,5 +331,14 @@ function normalizeTopicCounts(value) {
     area: normalizeNonNegativeInteger(source.area),
     perimeter: normalizeNonNegativeInteger(source.perimeter),
     coordinate: normalizeNonNegativeInteger(source.coordinate ?? source.topRight ?? source.bottomLeft),
+  };
+}
+
+function normalizeDecimalTopicCounts(value) {
+  const source = value && typeof value === "object" ? value : {};
+  return {
+    decimalArithmetic: normalizeNonNegativeInteger(source.decimalArithmetic),
+    percentConversion: normalizeNonNegativeInteger(source.percentConversion),
+    discount: normalizeNonNegativeInteger(source.discount),
   };
 }

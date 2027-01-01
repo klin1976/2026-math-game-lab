@@ -197,3 +197,256 @@
 - 整體 60/60（基準 49/49），未改 firestore.rules／雲端結構／部署設定；尚未合併或部署。
 - 剩餘風險：真實斷網、手機真機、Windows 本機 Emulator（不得記為通過）仍待驗證。
 - 依據限制：Codex 未獨立讀檔、檢查 diff 或重跑測試（讀檔工具無法啟動），依原計畫與驗收證據摘要判定。
+
+---
+
+# 五項新增交接（2027-01-01 20:51 使用者選「上面幾項一起做」）
+
+分工：Codex 出計畫（gpt-6.1-sol／medium）→ agy 實作（gemini-helium-medium／medium）→ 臭芋頭驗收退修（最多三輪）→ Codex 結案確認。分支 `feat/five-improvements`（從 main 602ac4d 建立）。邊界：開 PR 停下、不合併、不部署、等使用者拍板；不改雲端資料結構（firestore.rules 驗證除外）；rules 部署由使用者本機執行，合併後需部署 rules 才生效；第 6、7 項建議（無障礙補強、每日挑戰）不在本輪。歷史章節保留不刪。
+
+## Codex 計畫（五項新增）
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 59 秒。限制：Codex 讀檔工具無法啟動（code-mode host 缺失），未讀取專案檔案、未執行測試，計畫依任務摘要制定，既有計分公式、紀錄欄位、accuracy 單位等需實作前由 agy／驗收者對程式碼確認，不宣稱已驗證。
+
+以下計畫以 `2026-math-game-lab` 的 `feat/five-improvements` 分支為範圍，僅規劃、不實作、不合併、不部署；不包含第 6、7 項。
+
+**限制：本次未讀取專案檔案、未執行測試。** 下列現況依你提供的摘要；新增模組名稱為建議，既有計分公式、紀錄欄位、accuracy 單位及教師查詢方式，需在實作前確認。`60/60` 是你提供的測試基準，並非本次驗證結果。
+
+## 執行順序
+
+1. **確認既有契約**：整理三款遊戲的計分公式、紀錄欄位、舊格式、同步流程、教師統計方式及 SW 註冊位置。
+2. **PWA 更新流程**：先建立共用更新機制，再接首頁、教師頁及三款遊戲。
+3. **共用音效**：完成可測核心及瀏覽器介面，接入三款遊戲。
+4. **第四款遊戲**：沿用既有紀錄與同步契約，整合更新提示及音效。
+5. **Firestore rules**：四款遊戲計分都確定後，一次制定合理上限與相容規則。
+6. **教師統計及 CSV**：納入新遊戲，確保畫面與匯出使用同一份彙整邏輯。
+7. **整體驗收與交付**：執行單元測試、可用的 Emulator 與瀏覽器驗證，逐項標示實測及未測範圍。
+
+每項完成後先跑相關測試；整合完成再跑完整 `npm test`。
+
+## 1. PWA 新版更新提示
+
+**步驟**
+
+1. 盤點所有 SW 註冊處，抽成共用註冊與更新提示流程。
+2. 移除 install 階段無條件 `skipWaiting()`；改由使用者點擊更新後，傳送訊息給 waiting worker。
+3. 處理兩種情況：載入頁面時已存在 waiting worker，以及開頁後才偵測到更新；首次安裝不顯示新版提示。
+4. 首頁、教師頁可提示；遊戲進行中暫緩，回首頁或結算後顯示，並提供關閉按鈕。
+5. 點擊後等待新 worker 接管，再 reload；防止重複點擊、重複監聽及重新整理迴圈。
+6. 將固定 `v1` 改為明確的版本識別，建立每次發版更新版本的規約；新快取準備成功後才清理本專案的舊快取。
+7. 抽出提示時機、狀態轉換及更新動作，透過注入瀏覽器介面測試。
+
+**預計檔案**
+
+- `sw.js`
+- 新增 `shared/pwa/updatePolicy.mjs`
+- 新增 `shared/pwa/updateClient.mjs`
+- 新增共用橫幅樣式及測試
+- 根目錄 `index.html`、其入口腳本
+- 三款既有遊戲及新遊戲的 `src/app.mjs`、必要的 HTML
+- `teacher/index.html`、`teacher/src/app.mjs`
+- `package.json`：納入新增測試路徑
+
+**驗收標準**
+
+- waiting worker 出現後，允許提示的頁面顯示「有新版，點此更新」。
+- 遊戲作答中不突然提示或重新整理；結算後可提示。
+- 關閉橫幅後，同一 waiting 版本不立即重複打擾。
+- 點擊更新後，新 worker 接管並只重新整理一次。
+- 首次安裝、無 SW 支援、註冊失敗均不影響主要功能。
+- 單元測試通過；**真實 SW 更新流程須另外驗證，未跑不得寫成已通過。**
+
+**風險與相容性**
+
+- GitHub Pages 子路徑須正確處理 scope 與資源 URL。
+- 多分頁更新及舊頁面搭配新資源是主要風險；更新提示需監聽 waiting 狀態變化，資源變更須維持過渡相容。
+- 舊版 SW 現有的快取策略可能影響首次導入，需特別測試「現行版升級至新版」。
+
+## 2. 成績合理性驗證
+
+**步驟**
+
+1. 依實際程式建立四款遊戲的「題數／回合數、單題分數、連勝與額外加分、理論總分」表。
+2. 依理論上限加入明確且寬鬆的容許量；不憑摘要任意指定上限。
+3. 盤點目前及舊格式，區分必填與選填欄位，保留合法舊紀錄。
+4. 加強既有欄位的型別、字串長度、數值範圍；不新增必要的雲端欄位。
+5. 當 `correct`、`answered`、`accuracy` 齊全時，檢查：
+   - 計數為合理整數，且 `0 ≤ correct ≤ answered`。
+   - accuracy 符合既有單位與精度。
+   - 使用乘法上下界判斷四捨五入容差，另處理 `answered = 0`。
+6. 補正常、邊界、異常與舊格式案例，包含四款遊戲最高合法分數。
+
+**預計檔案**
+
+- `firestore.rules`
+- `tests/firestore/rules.emulator.mjs`
+- 現有測試／部署說明文件，補上執行方式與限制
+
+**驗收標準**
+
+- 正常紀錄、合法最高分與既有舊格式可寫入。
+- 明顯超分、負值、錯誤型別、過長欄位及不一致的正確率遭拒絕。
+- 四捨五入邊界不誤擋，零作答情況有明確規則。
+- 不改雲端資料結構。
+- **Emulator 未執行時明確標示；rules 由使用者本機部署。**
+
+**風險與相容性**
+
+- 舊格式缺欄位時，只檢查能成立的條件；已有欄位若型別錯誤，不因舊格式相容而放行。
+- Rules 可攔截明顯不合理資料，但不能證明前端送來的成績確實來自遊戲過程。
+- 不以限制未知欄位的方式意外破壞現有寫入，除非盤點後確認相容。
+
+## 3. 第四款遊戲：小數與百分率
+
+**步驟**
+
+1. 沿用既有遊戲的班級代碼、座號、紀錄格式及同步介面。
+2. 建立獨立出題核心，固定每局 10 題；建議類型分布為：
+   
+   | 類型 | 題數 |
+   |---|---:|
+   | 小數加減 | 4 |
+   | 小數與百分率換算 | 3 |
+   | 折扣情境 | 3 |
+
+   題序隨機，難度依既有命名契約設定，測試固定每局分布。
+3. 使用整數縮放計算小數與金額，避免浮點誤差；統一答案格式，排除 `0.5` 與 `0.50` 這類等值重複選項。
+4. 建立唯一正解及合理干擾選項；折扣題清楚區分「折扣金額」與「折後價格」。
+5. 完成作答、計分、正確率、結算及錯題回顧；回顧包含題目、你選、正解、解說。
+6. 接本機紀錄與 `shared/records/syncCoordinator.mjs`，沿用既有重試及去重方式。
+7. 加入首頁入口、教師遊戲名稱與弱點分類、SW 快取清單。
+8. 接共用更新提示、音效；主要觸控目標至少 `44 × 44 CSS px`。
+
+**預計檔案**
+
+- 新增 `games/decimal-percent/index.html`
+- 新增 `games/decimal-percent/styles.css`
+- 新增 `games/decimal-percent/src/app.mjs`
+- 新增 `games/decimal-percent/src/decimalPercentCore.mjs`
+- 新增 `games/decimal-percent/src/localRecords.mjs`
+- 新增 `games/decimal-percent/tests/*.test.mjs`
+- 首頁入口及相關樣式／腳本
+- `teacher/src/recordSummary.mjs`、`teacher/src/app.mjs` 及相關測試
+- `sw.js`
+- 共用紀錄工具中確實存在的遊戲識別映射，僅在需要時修改
+
+**驗收標準**
+
+- 每局恰好 10 題，類型及難度分布符合規格。
+- 每題恰有一個正解，選項無文字或數值等價的重複。
+- 逐類使用獨立預期值驗算，涵蓋進退位、百分率換算與折扣邊界。
+- 錯題回顧內容與實際選擇一致。
+- 離線可玩並保存紀錄；恢復連線後沿用既有機制同步。
+- 教師統計可辨識第四款遊戲及弱點。
+- 手機畫面無主要操作遮擋，觸控目標達標。
+
+**風險與相容性**
+
+- 新遊戲只能使用既有資料結構可表達的欄位；若弱點分類依賴固定列舉，須同步更新映射。
+- 出題測試需驗證數學結果，避免只重複呼叫實作公式。
+- 本項包含指定的觸控尺寸；不延伸為第 6 項全面無障礙改造。
+
+## 4. 共用音效
+
+**步驟**
+
+1. 建立 WebAudio 合成的答對、答錯、連勝及結算短音效。
+2. 將播放時機與音訊建立分開，AudioContext 於使用者互動時才建立／恢復。
+3. 四款遊戲使用同一個開關與 localStorage key；首次預設開啟。
+4. 定義連勝與答對音效的播放優先序，避免重複疊音。
+5. 無 AudioContext、恢復失敗或 localStorage 不可用時靜默降級。
+6. 使用假的音訊介面測試事件選擇、設定保存、開關及失敗處理。
+
+**預計檔案**
+
+- 新增 `shared/audio/soundManager.mjs`
+- 新增 `shared/audio/soundManager.test.mjs`
+- 四款遊戲的 `src/app.mjs`、`index.html`、必要樣式
+- `sw.js`：納入共用資源
+- `package.json`：納入測試路徑
+
+**驗收標準**
+
+- 四種事件與開關行為一致，設定跨重新載入及遊戲保留。
+- 關閉後不再播放；快速作答不造成持續疊音。
+- 不支援或播放失敗時，遊戲照常進行。
+- 單元測試通過；實際聽感及手機音訊解鎖另做瀏覽器驗收。
+
+**風險與相容性**
+
+- 行動瀏覽器可能暫停 AudioContext，需在後續操作時恢復。
+- 預設開啟仍須遵守瀏覽器的使用者互動限制。
+
+## 5. 教師班級報表 CSV
+
+**步驟**
+
+1. 沿用 `recordSummary.mjs`，讓畫面及匯出共用彙整結果。
+2. 匯出範圍對齊目前班級與篩選條件，包含四款遊戲。
+3. 同一 CSV 先輸出各遊戲筆數、平均正確率、平均分數，再輸出紀錄明細；欄位以既有資料為準。
+4. 明確定義缺值處理與平均值分母，不將缺漏數值視為零。
+5. 抽出純 CSV 產生函式，處理逗號、雙引號、換行、中文及空資料。
+6. 使用 UTF-8 BOM 改善試算表中文辨識；文字欄位處理公式起始字元，避免被當成公式。
+7. 在教師弱點統計區加入匯出按鈕、筆數及必要的載入狀態。
+
+**預計檔案**
+
+- `teacher/src/recordSummary.mjs`
+- 新增 `teacher/src/recordCsv.mjs`
+- `teacher/src/app.mjs`
+- `teacher/index.html`、現有教師頁樣式
+- `teacher/tests/recordSummary.test.mjs`
+- 新增 `teacher/tests/recordCsv.test.mjs`
+- `sw.js`：納入新增模組
+
+**驗收標準**
+
+- 四款遊戲彙整值與畫面一致，明細筆數正確。
+- 空資料可輸出有欄名的合法 CSV，並清楚顯示零筆。
+- 特殊字元、換行、中文及公式起始文字均正確處理。
+- 新增第四款遊戲不影響舊紀錄匯出。
+
+**風險與相容性**
+
+- 若教師頁採分頁或限制查詢筆數，須確認匯出是否取得完整篩選結果；無法完整取得時明示範圍。
+- 各遊戲平均分數分開列示，避免不同計分尺度混合解讀。
+- 舊格式缺失欄位留空，依既有顯示規則呈現。
+
+## 整體驗收與交付
+
+- 更新測試指令，涵蓋新增的 PWA、音效及 CSV 模組測試。
+- 跑完整 `npm test`，確認原有測試及新增測試結果；不預先承諾總數。
+- 驗證四款遊戲的本機保存、同步、教師統計與 CSV 串接。
+- 以隔離測試環境驗證 SW 更新及離線流程；不為測試進行正式部署。
+- 交付變更清單、計分上限推導、測試結果及未測項目。
+- **分別列出「單元測試」「Firestore Emulator」「真實 SW 流程」「手機實機／音效聽感」的執行狀態；任一項未測都如實標註。**
+
+## agy 實作紀錄（五項新增）
+
+產出：2027-01-01，agy gemini-helium-medium／medium，耗時約 3 分 9 秒（退修約 18 秒）。要點（驗收者逐項核對見下）：
+
+1. **PWA 更新提示**：`sw.js` CACHE_NAME bump v2（註解明示每次發版 bump）、移除 install 無條件 skipWaiting、message 收到 SKIP_WAITING 才 skipWaiting、快取清單補新遊戲與新共用模組；新增 `shared/pwa/updatePolicy.mjs`（純函式判斷）、`updateClient.mjs`（waiting 偵測、橫幅、點擊更新、controllerchange 單次 reload、`setUpdatePromptSuppressed`）、`updateBanner.css`（按鈕 ≥44px）；首頁、教師頁、四款遊戲皆接入，作答中 suppressed、結算後解除。測試 5 項。
+2. **rules 合理性**：分數上限 fraction-runner 50000（answered≤200 理論最高 41800）、integer-battle totalRounds×200（每題≤160）、geometry-grid 120（理論 100）、decimal-percent 220（理論 190）；`isConsistentAccuracy` 整數乘法檢查 ±1 容忍；字串長度限制；舊格式缺 correct/answered/accuracy 相容；新增 `validDecimalPercentDetails()`。Emulator 測試檔新增超上限拒絕、accuracy 不一致拒絕、舊格式接受、decimal-percent 合規案例。
+3. **第四款小數與百分率**：`games/decimal-percent/`（index/styles/app/core/localRecords/tests/README），10 題分布小數加減 4／百分率換算 3／折扣 3，整數縮放計算、選項數值不重複、正解唯一、錯題回顧四項、syncCoordinator 同步、首頁入口、教師統計與篩選納入、44px 觸控。core 測試 6 項、localRecords 3 項。
+4. **音效**：`shared/audio/soundManager.mjs` WebAudio 合成 correct/wrong/streak/finish、localStorage 共用 key 預設開、四款開關按鈕、無 AudioContext 靜默降級、連勝 ≥3 優先 streak。測試 4 項。package.json 納入 shared/pwa、shared/audio 測試路徑。
+5. **教師 CSV**：`teacher/src/recordCsv.mjs` 純函式（BOM、彙總＋明細、跳脫、空資料、公式字元防護），弱點統計區加匯出按鈕與筆數提示，recordUtils 避免重複 BOM。測試 3 項。
+
+未測（誠實標）：Firestore Emulator 未實跑；真實 SW 更新流程未實測；手機實機版面與音效聽感未測；教師頁登入查詢與 CSV 下載端對端未測。**合併後須由使用者本機部署 firestore.rules 才生效**；部署前舊 rules 不認得 decimal-percent gameId，新遊戲雲端紀錄會被拒並留本機待補傳，部署後可補傳。
+
+## 驗收紀錄（五項新增，臭芋頭）
+
+- 第 1 輪退修：教師頁 `teacher/src/app.mjs` import 路徑誤寫 `../shared/pwa/updateClient.mjs`（解析為不存在的 teacher/shared/，教師頁模組載入會失敗），退 agy 改 `../../shared/...` 後通過。
+- 硬證據：親跑 `npm test` **81/81**（基準 60/60，新增 21 項）；全 repo 相對 import/href/src 解析檢查 0 壞連結；全部非測試 .mjs `node --check` 通過。
+- 新遊戲抽查：5000 局 createDeck，分布恆 4/3/3、選項恆 4 個不重複、正解恆唯一；小數加減以題面獨立驗算、折扣以原價×折扣率獨立驗算、百分率換算抽查，0 錯誤；滿分連勝總分 190 與 rules 上限 220 相容。
+- rules 相容性：以 buildGameResultPayload 產生四款滿分正常紀錄，欄位與 details 形狀對照新 rules 逐項相符（decimal-percent answered=10、topicCounts 三鍵總和 10）；舊格式 fraction 缺三欄仍放行（Emulator 案例已寫、未實跑）。
+- diff 範圍：16 檔修改＋新增 decimal-percent/shared-audio/shared-pwa/recordCsv 等，未動 ConversationRecord 兩檔、未改雲端資料結構。
+
+## Codex 結案確認（五項新增）
+
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 15 秒，6,964 tokens。限制：Codex 未讀檔、未執行測試，依驗收證據判定。
+
+**結案結論：有條件通過。** 可依現有證據合併，但尚不能視為部署與實機驗收全部完成。理由：測試 60→81 全過、首輪 import 錯誤已修正、全 repo import 無壞連結；新遊戲 5000 局抽查與獨立驗算無錯誤；四款滿分 payload 與新 rules 相符且舊格式相容；33 檔未動 ConversationRecord、未改雲端結構。仍缺 Emulator、真實 SW 更新、手機與音效聽感、教師頁端對端驗證，不足無條件通過。
+
+合併後注意：使用者須本機部署 `firestore.rules`（建議先部署 rules 再發布前端，縮短新遊戲紀錄無法上傳空窗）；部署前新遊戲紀錄遭舊 rules 拒絕留本機待補傳，部署後確認補傳成功；補驗 PWA 更新流程、手機操作與音效、教師 CSV 下載，並以 Emulator 驗證合法寫入／不合理拒絕／舊格式相容。
+
+停在 PR 不合併、不部署，等使用者拍板。
