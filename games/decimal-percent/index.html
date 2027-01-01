@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>小數與百分率</title>
+    <link rel="manifest" href="../../manifest.json">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="../../shared/pwa/updateBanner.css">
+  </head>
+  <body>
+    <a class="home-link" href="../../" aria-label="回到數學遊戲入口">← 回到數學遊戲入口</a>
+    <main class="game-shell">
+      <section class="play-area" aria-label="小數與百分率">
+        <header class="top-bar">
+          <div>
+            <h1>小數與百分率</h1>
+            <p>練習小數加減、百分率換算與折扣情境。</p>
+          </div>
+          <div class="score-board" aria-live="polite">
+            <div>
+              <span>分數</span>
+              <strong id="score">0</strong>
+            </div>
+            <div>
+              <span>連勝</span>
+              <strong id="streak">0</strong>
+            </div>
+            <div>
+              <span>正確率</span>
+              <strong id="accuracy">0%</strong>
+            </div>
+          </div>
+        </header>
+
+        <div class="stage">
+          <section class="question-panel" aria-label="答題區">
+            <div class="round-meta">
+              <span id="roundLabel">第 1 / 10 題</span>
+              <span id="topicLabel">準備開始</span>
+            </div>
+            <h2 id="questionText">輸入班級代碼與座號後按開始</h2>
+            <div id="choices" class="choices" role="list"></div>
+            <p id="feedback" class="feedback" aria-live="polite"></p>
+            <div class="action-row">
+              <button id="startButton" class="next-button" type="button">開始</button>
+              <button id="nextButton" class="next-button secondary" type="button">下一題</button>
+              <button id="soundToggle" class="next-button secondary" type="button" aria-pressed="true">音效：開</button>
+            </div>
+          </section>
+
+          <aside class="side-panel" aria-label="教師設定與本機成績">
+            <section class="setting-card" aria-label="教師設定">
+              <h2>教師設定</h2>
+              <label for="classCodeInput">班級代碼</label>
+              <input id="classCodeInput" type="text" inputmode="latin" autocomplete="off" maxlength="16" placeholder="例：701">
+              <label for="seatNumberInput">座號</label>
+              <input id="seatNumberInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="例：12">
+              <p class="rule-note">每局 10 題：小數加減 4 題、百分率換算 3 題、折扣情境 3 題（題序隨機）。答對 10 分，連勝每題額外加 2 分。</p>
+            </section>
+          </aside>
+        </div>
+
+        <section class="records-area" aria-label="復盤與紀錄">
+          <section id="reviewPanel" class="records-card" aria-label="錯題回顧" hidden>
+            <h2>本局錯題回顧</h2>
+            <ol id="reviewList" class="records-list"></ol>
+          </section>
+
+          <section class="records-card" aria-label="本機成績紀錄">
+            <div class="records-heading">
+              <h2>最近成績</h2>
+              <div class="records-actions">
+                <button id="resyncButton" class="export-button" type="button">重新同步</button>
+                <button id="exportRecordsButton" class="export-button" type="button">匯出 CSV</button>
+              </div>
+            </div>
+            <p id="recordsStatus" class="records-status">完成一回合後會在這裡留下最近成績。</p>
+            <ol id="recordsList" class="records-list"></ol>
+          </section>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>

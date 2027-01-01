@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test shared/records/*.test.mjs games/*/tests/*.test.mjs teacher/tests/*.test.mjs"
+    "test": "node --test shared/records/*.test.mjs shared/pwa/*.test.mjs shared/audio/*.test.mjs games/*/tests/*.test.mjs teacher/tests/*.test.mjs"
   }
 }

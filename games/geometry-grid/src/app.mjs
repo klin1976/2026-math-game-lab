@@ -1,4 +1,6 @@
+import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
   bindPendingSyncLifecycle,
@@ -37,6 +39,7 @@ const elements = {
   seatNumber: document.querySelector("#seatNumberInput"),
   topicSelect: document.querySelector("#topicSelect"),
   startButton: document.querySelector("#startButton"),
+  soundToggle: document.querySelector("#soundToggle"),
   roundLabel: document.querySelector("#roundLabel"),
   topicLabel: document.querySelector("#topicLabel"),
   questionText: document.querySelector("#questionText"),
@@ -51,7 +54,9 @@ const elements = {
   exportRecordsButton: document.querySelector("#exportRecordsButton"),
 };
 
+const sound = getSharedSoundManager();
 let score = 0;
+let streak = 0;
 let roundNumber = 1;
 let correct = 0;
 let answered = 0;
@@ -82,12 +87,14 @@ function startGame() {
   saveLastClassCode(activeRoster.classCode);
   clearPendingTimeout();
   score = 0;
+  streak = 0;
   roundNumber = 1;
   correct = 0;
   answered = 0;
   wrongItems = [];
   topicCounts = createTopicCounts();
   playing = true;
+  setUpdatePromptSuppressed(true);
   roundSaved = false;
   if (elements.reviewPanel) elements.reviewPanel.hidden = true;
   setSettingsDisabled(true);
@@ -133,12 +140,15 @@ function handleChoice(button, choice) {
   if (isCorrectChoice(currentRound, choice)) {
     correct += 1;
     score += 10;
+    streak += 1;
     button.classList.add("correct");
     elements.feedback.textContent = roundNumber >= TOTAL_ROUNDS
       ? `答對了！${currentRound.explanation}`
       : `答對了！${currentRound.explanation}`;
     elements.feedback.className = "feedback good";
+    sound.playAnswer({ correct: true, streak });
   } else {
+    streak = 0;
     button.classList.add("wrong");
     wrongItems.push({
       questionText: currentRound.questionText,
@@ -149,6 +159,7 @@ function handleChoice(button, choice) {
     renderGrid(currentRound.rect, currentRound);
     elements.feedback.textContent = `正確答案是 ${currentRound.answerText}。${currentRound.explanation}`;
     elements.feedback.className = "feedback bad";
+    sound.playAnswer({ correct: false, streak: 0 });
   }
 
   disableChoices();
@@ -208,12 +219,14 @@ function endGame() {
 
   clearPendingTimeout();
   playing = false;
+  setUpdatePromptSuppressed(false);
   setSettingsDisabled(false);
   elements.nextButton.disabled = true;
   elements.questionText.textContent = `你得到 ${score} 分，答對 ${correct} / ${answered} 題。`;
   elements.feedback.textContent = "完成一回合，可以再開始下一回合。";
   elements.feedback.className = "feedback good";
   elements.choices.replaceChildren();
+  sound.playFinish();
   renderReview();
   saveRoundRecord();
 }
@@ -507,6 +520,7 @@ function handleKeydown(event) {
   }
 }
 
+sound.bindToggleButton(elements.soundToggle);
 elements.startButton.addEventListener("click", startGame);
 elements.nextButton.addEventListener("click", nextRound);
 if (elements.resyncButton) elements.resyncButton.addEventListener("click", () => syncPendingRecords(true));
@@ -523,6 +537,4 @@ elements.nextButton.disabled = true;
 elements.feedback.textContent = "輸入班級代碼與座號後開始 10 題挑戰。（支援鍵盤 1–4 選答）";
 renderGrid(createRound(1).rect);
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("../../sw.js").catch(() => {});
-}
+initPwaUpdates("../../sw.js");

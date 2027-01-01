@@ -420,3 +420,23 @@
 - 以隔離測試環境驗證 SW 更新及離線流程；不為測試進行正式部署。
 - 交付變更清單、計分上限推導、測試結果及未測項目。
 - **分別列出「單元測試」「Firestore Emulator」「真實 SW 流程」「手機實機／音效聽感」的執行狀態；任一項未測都如實標註。**
+
+## agy 實作紀錄（五項新增）
+
+產出：2027-01-01，agy gemini-helium-medium／medium，耗時約 3 分 9 秒（退修約 18 秒）。要點（驗收者逐項核對見下）：
+
+1. **PWA 更新提示**：`sw.js` CACHE_NAME bump v2（註解明示每次發版 bump）、移除 install 無條件 skipWaiting、message 收到 SKIP_WAITING 才 skipWaiting、快取清單補新遊戲與新共用模組；新增 `shared/pwa/updatePolicy.mjs`（純函式判斷）、`updateClient.mjs`（waiting 偵測、橫幅、點擊更新、controllerchange 單次 reload、`setUpdatePromptSuppressed`）、`updateBanner.css`（按鈕 ≥44px）；首頁、教師頁、四款遊戲皆接入，作答中 suppressed、結算後解除。測試 5 項。
+2. **rules 合理性**：分數上限 fraction-runner 50000（answered≤200 理論最高 41800）、integer-battle totalRounds×200（每題≤160）、geometry-grid 120（理論 100）、decimal-percent 220（理論 190）；`isConsistentAccuracy` 整數乘法檢查 ±1 容忍；字串長度限制；舊格式缺 correct/answered/accuracy 相容；新增 `validDecimalPercentDetails()`。Emulator 測試檔新增超上限拒絕、accuracy 不一致拒絕、舊格式接受、decimal-percent 合規案例。
+3. **第四款小數與百分率**：`games/decimal-percent/`（index/styles/app/core/localRecords/tests/README），10 題分布小數加減 4／百分率換算 3／折扣 3，整數縮放計算、選項數值不重複、正解唯一、錯題回顧四項、syncCoordinator 同步、首頁入口、教師統計與篩選納入、44px 觸控。core 測試 6 項、localRecords 3 項。
+4. **音效**：`shared/audio/soundManager.mjs` WebAudio 合成 correct/wrong/streak/finish、localStorage 共用 key 預設開、四款開關按鈕、無 AudioContext 靜默降級、連勝 ≥3 優先 streak。測試 4 項。package.json 納入 shared/pwa、shared/audio 測試路徑。
+5. **教師 CSV**：`teacher/src/recordCsv.mjs` 純函式（BOM、彙總＋明細、跳脫、空資料、公式字元防護），弱點統計區加匯出按鈕與筆數提示，recordUtils 避免重複 BOM。測試 3 項。
+
+未測（誠實標）：Firestore Emulator 未實跑；真實 SW 更新流程未實測；手機實機版面與音效聽感未測；教師頁登入查詢與 CSV 下載端對端未測。**合併後須由使用者本機部署 firestore.rules 才生效**；部署前舊 rules 不認得 decimal-percent gameId，新遊戲雲端紀錄會被拒並留本機待補傳，部署後可補傳。
+
+## 驗收紀錄（五項新增，臭芋頭）
+
+- 第 1 輪退修：教師頁 `teacher/src/app.mjs` import 路徑誤寫 `../shared/pwa/updateClient.mjs`（解析為不存在的 teacher/shared/，教師頁模組載入會失敗），退 agy 改 `../../shared/...` 後通過。
+- 硬證據：親跑 `npm test` **81/81**（基準 60/60，新增 21 項）；全 repo 相對 import/href/src 解析檢查 0 壞連結；全部非測試 .mjs `node --check` 通過。
+- 新遊戲抽查：5000 局 createDeck，分布恆 4/3/3、選項恆 4 個不重複、正解恆唯一；小數加減以題面獨立驗算、折扣以原價×折扣率獨立驗算、百分率換算抽查，0 錯誤；滿分連勝總分 190 與 rules 上限 220 相容。
+- rules 相容性：以 buildGameResultPayload 產生四款滿分正常紀錄，欄位與 details 形狀對照新 rules 逐項相符（decimal-percent answered=10、topicCounts 三鍵總和 10）；舊格式 fraction 缺三欄仍放行（Emulator 案例已寫、未實跑）。
+- diff 範圍：16 檔修改＋新增 decimal-percent/shared-audio/shared-pwa/recordCsv 等，未動 ConversationRecord 兩檔、未改雲端資料結構。

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>數學遊戲入口</title>
+  <link rel="stylesheet" href="./shared/pwa/updateBanner.css">
   <style>
     :root {
       color-scheme: light;
@@ -15,6 +16,7 @@
       --integer: #1f7a6d;
       --fraction: #b45309;
       --geometry: #4f46e5;
+      --decimal: #0f766e;
       --teacher: #334155;
       font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
     }
@@ -62,7 +64,7 @@
 
     .game-list {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 16px;
       margin: 0;
       padding: 0;
@@ -130,6 +132,14 @@
 
     .geometry .marker {
       background: var(--geometry);
+    }
+
+    .decimal {
+      color: var(--decimal);
+    }
+
+    .decimal .marker {
+      background: var(--decimal);
     }
 
     .teacher {
@@ -224,16 +234,31 @@
       </li>
 
       <li>
+        <a class="game-link decimal" href="./games/decimal-percent/">
+          <span class="marker" aria-hidden="true">百</span>
+          <div>
+            <h2>小數與百分率</h2>
+            <p class="description">練習小數加減、百分率換算與折扣情境應用題。</p>
+          </div>
+          <span class="action">進入遊戲 <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </li>
+
+      <li>
         <a class="game-link teacher" href="./teacher/">
           <span class="marker" aria-hidden="true">師</span>
           <div>
             <h2>教師成績總覽</h2>
-            <p class="description">登入後查看三個遊戲的雲端成績，依班級、遊戲與日期篩選。</p>
+            <p class="description">登入後查看四款遊戲的雲端成績，依班級、遊戲與日期篩選。</p>
           </div>
           <span class="action">進入總覽 <span class="arrow" aria-hidden="true">→</span></span>
         </a>
       </li>
     </ul>
   </main>
+  <script type="module">
+    import { initPwaUpdates } from "./shared/pwa/updateClient.mjs";
+    initPwaUpdates("./sw.js");
+  </script>
 </body>
 </html>

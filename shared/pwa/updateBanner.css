@@ -1,0 +1,88 @@
+.pwa-update-banner {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(520px, calc(100% - 24px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #172033;
+  color: #ffffff;
+  box-shadow: 0 12px 30px rgba(23, 32, 51, 0.28);
+  font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+
+.pwa-update-banner[hidden] {
+  display: none;
+}
+
+.pwa-update-text {
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.pwa-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pwa-update-button,
+.pwa-update-dismiss {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pwa-update-button {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.pwa-update-button:hover,
+.pwa-update-button:focus-visible {
+  background: #15803d;
+  outline: 3px solid rgba(22, 163, 74, 0.35);
+  outline-offset: 2px;
+}
+
+.pwa-update-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.pwa-update-dismiss {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.pwa-update-dismiss:hover,
+.pwa-update-dismiss:focus-visible {
+  background: rgba(255, 255, 255, 0.26);
+  outline: 3px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .pwa-update-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pwa-update-actions {
+    justify-content: flex-end;
+  }
+}
