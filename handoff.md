@@ -69,4 +69,17 @@
 
 ## Codex 結案確認
 
-（待 Codex 結案後填入；若 Codex 讀不到副本，附驗收證據並標明結案依據）
+產出：2027-01-01，Codex gpt-6.1-sol／medium，耗時約 17 秒，7,898 tokens。結案依據：Codex 讀檔工具無法啟動，未獨立讀檔、核對 diff 或重跑測試，判定依據驗收者提供的兩輪驗收證據（npm test 49/49、nextButton 2/2、cockpit 事實核對）。
+
+- **結案判定：有條件通過。** 程式修復、聚焦單元測試與文件更新可結案；真實離線補傳及 Emulator 驗證尚未完成。
+- 下一題按鈕：通過。根因為按鈕只在自動跳題前啟用 1.1 秒，並非漏解除停用；計時器清除判斷與最後一題防護已修，保留自動跳題，2 項 DOM mock 測試驗證換題及結算。
+- 離線補傳：盤點與最低測試要求通過。從零覆蓋補上 1 項狀態契約單元測試，app.mjs 整合、真實瀏覽器離線流程及 Emulator 明列未測；不能據此宣稱離線補傳端對端通過。
+- Cockpit：通過。更新日期、2026-12-30 事實段落及最近紀錄補齊，Emulator 標待使用者 Windows 本機重跑、尚未通過。
+- 範圍與交付邊界：依證據通過。差異僅任務範圍檔案，未改其他遊戲或 firestore.rules；PR 以 main 為 base，停在不合併、不部署。
+- 剩餘風險與待使用者決定：按鈕僅啟用 1.1 秒的既有互動仍在，是否延長自動跳題時間待使用者決定；真實離線補傳、瀏覽器整合及 Emulator 仍待驗證；PR 合併由使用者拍板，本結論不代表核准合併或部署。
+
+## GitHub 協作紀錄
+
+- 分支 `feat/geometry-next-button-cockpit` 從 main（ef8ad84）建立。
+- 第 1 個 commit `5d45bc8c35293e7376304ae3921a6f37d7cfe679`：handoff.md、docs/PROJECT_COCKPIT.md、games/geometry-grid/src/app.mjs、games/geometry-grid/tests/nextButton.test.mjs、shared/records/cloudRecords.test.mjs。
+- 本節（Codex 結案）寫入後再 push 一次 handoff.md，隨後開 PR（base main）停下，不合併、不部署，等使用者拍板。
