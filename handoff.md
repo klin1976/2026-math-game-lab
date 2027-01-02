@@ -542,3 +542,7 @@
 - 種子抽查：同日同遊戲 rng 序列一致、隔日不同；getTaipeiDateString(2027-01-01T16:30Z)=2027-01-02 正確。
 - 全 repo 相對 import 解析 0 壞連結；rules hasValidDailyFields 配對驗證、舊紀錄缺省相容。
 - 未測：Emulator、真實 Firestore、螢幕閱讀器、真機鍵盤。
+
+### Codex 結案確認（gpt-6.1-sol／medium，約 16 秒；未獨立讀檔，依驗收證據判定）
+- **有條件通過**：三項實作完成、93/93、首輪驗收無退修；每日挑戰待使用者先部署 rules 再發布前端、Emulator 案例已補未執行、真實 Firestore 與螢幕閱讀器/真機未驗，不得視為上線驗收完成。小數題數鎖定通過。
+- 狀態：計畫 4578e6a、實作 bdf1aa1、結案本 commit；開 PR 停下不合併不部署。
