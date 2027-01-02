@@ -26,8 +26,20 @@ service cloud.firestore {
         'finishedAtIso',
         'createdAt',
         'source',
+        'challengeMode',
+        'dailyDate',
         'details'
       ]);
+    }
+
+    // Optional daily challenge pair: both absent (normal/legacy) or both present and valid.
+    function hasValidDailyFields() {
+      return (!('challengeMode' in request.resource.data) && !('dailyDate' in request.resource.data))
+        || (('challengeMode' in request.resource.data)
+          && ('dailyDate' in request.resource.data)
+          && request.resource.data.challengeMode == 'daily'
+          && request.resource.data.dailyDate is string
+          && request.resource.data.dailyDate.matches('^\\d{4}-\\d{2}-\\d{2}$'));
     }
 
     function hasValidBaseFields() {
@@ -208,6 +220,7 @@ service cloud.firestore {
     match /gameResults/{resultId} {
       allow create: if hasOnlyAllowedTopLevelFields()
         && hasValidBaseFields()
+        && hasValidDailyFields()
         && hasValidGameDetails();
       allow read: if isTeacher();
       allow update, delete: if false;

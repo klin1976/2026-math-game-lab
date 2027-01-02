@@ -177,9 +177,10 @@ h1 {
 }
 
 .choice-button {
+  position: relative;
   min-height: 52px;
   min-width: 44px;
-  padding: 12px 14px;
+  padding: 12px 14px 12px 38px;
   border: 2px solid var(--line);
   border-radius: 8px;
   background: #ffffff;
@@ -191,10 +192,36 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.choice-button[data-key-index]::before {
+  content: attr(data-key-index);
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.55);
+  outline-offset: 2px;
+}
+
 .choice-button:hover,
 .choice-button:focus-visible {
   border-color: var(--accent);
-  outline: none;
+  outline: 3px solid rgba(15, 118, 110, 0.55);
+  outline-offset: 2px;
 }
 
 .choice-button.correct {
@@ -286,7 +313,8 @@ h1 {
 
 .setting-card input:focus-visible {
   border-color: var(--accent);
-  outline: none;
+  outline: 3px solid rgba(15, 118, 110, 0.55);
+  outline-offset: 2px;
 }
 
 .rule-note {

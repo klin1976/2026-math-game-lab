@@ -450,3 +450,99 @@
 合併後注意：使用者須本機部署 `firestore.rules`（建議先部署 rules 再發布前端，縮短新遊戲紀錄無法上傳空窗）；部署前新遊戲紀錄遭舊 rules 拒絕留本機待補傳，部署後確認補傳成功；補驗 PWA 更新流程、手機操作與音效、教師 CSV 下載，並以 Emulator 驗證合法寫入／不合理拒絕／舊格式相容。
 
 停在 PR 不合併、不部署，等使用者拍板。
+
+---
+
+## 2027-01-02 三項新增（每日挑戰／無障礙／小數題數查證）
+
+分支 `feat/daily-a11y-unify`（from main 5831b40）。使用者選三項一起做。停在 PR 不合併不部署。
+
+### 事實依據（臭芋頭查證）
+- npm test 基準 81/81；四款遊戲已上線。
+- firestore.rules top-level hasOnly 固定欄位、details 各遊戲 hasOnly；每日標記需新增選填欄位並改 rules，部署由使用者本機執行（先部署 rules 再發布前端）。
+- decimal-percent `TOTAL_ROUNDS=10` 本來就是 10 題、分布 4/3/3、滿分 190、rules 上限 220；昨晚瀏覽器回報進度 1/12 疑誤讀（座號 placeholder 為 12），本項以補測試鎖定為主。
+
+### Codex 計畫（gpt-6.1-sol／medium，約 61 秒，10,042 tokens；讀檔工具無法啟動，依任務摘要制定）
+1. 每日挑戰：四款各加每日入口；Asia/Taipei 日期 YYYY-MM-DD、開始時固定本局日期（跨午夜不改）；種子含日期+gameId+出題版本，固定 PRNG，每日路徑抽題/數值/選項排列全用同一可重現亂數；每日模式固定難度題數題型；紀錄 top-level 新增選填 challengeMode="daily" 與 dailyDate 配對出現，一般/歷史紀錄缺省視為一般，不挪用 fraction mode；rules 允許欄位+配對驗證；教師統計一般/每日篩選與日期；部署先 rules 後前端。
+2. 無障礙：1-4 對應選項順序只在可作答時生效、選項顯示數字；Enter 開始/下一題避免與原生按鈕重複觸發；Esc 沿用現況不新增破壞性操作；輸入框/組字/修飾鍵/長按重複不攔截；focus-visible、Tab 順序、換題焦點；原生語意+live announcement；回饋加 ✓答對/✕答錯文字圖示。
+3. 小數題數：核對 TOTAL_ROUNDS/生成/進度/結束/紀錄，補測試鎖定 10 題 4/3/3 滿分 190 totalRounds=10；rules 上限 220 保留；1/12 無法重現只能記錄不能宣稱修復。
+
+### 驗收標準
+- 同日同遊戲同版本不同裝置題序/數值/選項順序相同；隔日不同；局中跨日不改題與紀錄日期；一般模式不變；舊格式與合法每日紀錄可寫、配對缺失/錯誤型別拒絕（rules 測試案例）；教師可區分每日。
+- 四款鍵盤可完成開始/作答/下一題/結算邏輯測試；輸入框不誤觸；焦點可見；正誤不只靠顏色。
+- 小數 10 題分布與滿分測試鎖定；npm test 全過（基準 81）。
+- 未測：真實 Firestore、Emulator、螢幕閱讀器、真機。
+
+### 狀態
+- [x] Codex 計畫
+- [x] agy 實作
+- [ ] 臭芋頭驗收
+- [ ] Codex 結案
+- [ ] PR
+
+### agy 實作紀錄（2027-01-02 三項新增）
+產出：2027-01-02，agy（Gemini Helium Medium）。邊界確認：未 commit／push、未部署、未修改 `ConversationRecord.md` 與 `ConversationRecord.txt`。
+
+#### 1. 每日挑戰
+- **共用模組**：新增 `shared/dailyChallenge.mjs`
+  - `getTaipeiDateString(now)`：以 `Asia/Taipei` 時區與 `Intl.DateTimeFormat().formatToParts` 產生 `YYYY-MM-DD`。
+  - `hashSeedString(input)`（FNV-1a 32-bit）與 `mulberry32(seed)` 固定 PRNG。
+  - `createDailyRng({ gameId, date, now, version })`：以 `YYYY-MM-DD:gameId:version` 產生可重現種子與 RNG，開局時鎖定本局日期（跨午夜不改變）。
+  - `DAILY_SETTINGS`：固定每日設定（`fraction-runner` 固定 `mode: "mixed"` / `roundSeconds: 60`；`integer-battle` 固定 `level: "normal"` / `operations: ["add", "subtract"]` / `totalRounds: 10`；`geometry-grid` 固定 `topicFilter: "all"` / `totalRounds: 10`；`decimal-percent` 固定 `totalRounds: 10`）。
+  - `extractDailyFields(input)`：僅在 `challengeMode === "daily"` 且 `dailyDate` 符合 `YYYY-MM-DD` 時回傳配對欄位；一般／舊紀錄不加這兩欄。
+- **四款遊戲出題與入口**：
+  - 檢查四個 core 皆已支援注入 `rng`／`random`（預設 `Math.random`），無需改動核心出題邏輯：`fractionCore.generateQuestion(mode, random)`、`integerBattleCore.makeQuestion(state, rng, prev)`、`geometryGridCore.createRound(roundNumber, random, topicFilter)`、`decimalPercentCore.createDeck(rng)`。
+  - 四款遊戲 `index.html` 各新增「每日挑戰」按鈕（`#dailyButton` / `#daily-game`），`src/app.mjs` 每日模式套用固定設定與 `activeRng = dailySession.rng`，並只在每日模式將 `{ challengeMode: "daily", dailyDate }` 傳入 `createRecord(...)`；本機紀錄列表會顯示「每日挑戰（YYYY-MM-DD）」。
+- **紀錄、教師統計與 CSV**：
+  - 四款 `localRecords.mjs`：`createRecord` 僅每日模式附加兩欄；`isRecord` 接受「兩欄皆缺省」或「兩欄配對合法」。
+  - `shared/records/cloudRecords.mjs`：`buildGameResultPayload` top-level 僅每日模式附加 `challengeMode` / `dailyDate`；`formatRecordFields` 輸出 `challengeModeLabel`（`每日（YYYY-MM-DD）` 或 `一般`）；`CSV_COLUMNS` 新增「挑戰模式」。
+  - `teacher/src/recordSummary.mjs`：各遊戲彙總新增 `dailyCount`。
+  - `teacher/src/recordCsv.mjs`：彙總表新增「每日挑戰筆數」，明細表新增「挑戰模式」。
+  - `teacher/index.html`、`teacher/src/app.mjs`：新增純前端「挑戰模式」篩選（全部／一般／每日挑戰），表格新增「挑戰模式」欄，彙總卡片顯示 `每日 N 筆`。
+- **Firestore Rules 與 Emulator 測試**：
+  - `firestore.rules`：`hasOnlyAllowedTopLevelFields()` 新增 `'challengeMode'` 與 `'dailyDate'`；新增 `hasValidDailyFields()` 驗證配對存在性（同時缺省，或同時存在且 `challengeMode == 'daily'`、`dailyDate` 符合 `^\d{4}-\d{2}-\d{2}$`），舊紀錄相容。
+  - `tests/firestore/rules.emulator.mjs`：新增每日挑戰合法配對可寫入，以及缺 `dailyDate`、缺 `challengeMode`、非 `daily` 值、錯誤日期格式遭拒絕的測試案例。
+  - **部署提醒**：合併後須由使用者本機先部署新版 `firestore.rules` 再發布前端；部署前舊 rules 會拒絕包含每日兩欄的新紀錄（會留本機待補傳，部署後可補傳）。
+- **離線快取**：`sw.js` 納入 `./shared/dailyChallenge.mjs`、`./shared/keyboard.mjs`，`CACHE_NAME` bump 至 `math-game-lab-shell-v3`。
+
+#### 2. 無障礙（鍵盤與視覺回饋）
+- **共用模組**：新增 `shared/keyboard.mjs`（`shouldIgnoreKeyEvent`、`resolveGameKeyAction`、`createGameKeydownHandler`）。
+  - 1–4 僅在 `canAnswer` 時對應選項索引 `0..3`；輸入框（`INPUT`/`TEXTAREA`/`SELECT`/contentEditable）、IME 組字（`isComposing` 或 `keyCode === 229`）、修飾鍵（`ctrl`/`meta`/`alt`）、長按 `repeat` 皆不攔截。
+  - `Enter` 優先觸發下一題、其次開始；焦點在 `BUTTON` 或 `A` 上時不攔截，避免與原生按鈕點擊重複觸發。
+  - `Escape` 沿用現況不攔截。
+- **四款遊戲接入**：
+  - 全部 `app.mjs` 改用 `createGameKeydownHandler`。
+  - 選項按鈕皆具 `data-key-index="1".."4"`，以 CSS `::before` 顯示數字提示徽章，並補 `aria-label`（不更動整數對戰 `button.textContent` 數值解析）。
+  - 補齊 `:focus-visible` 明顯焦點外框樣式。
+  - 回饋區具 `role="status"` 與 `aria-live="polite"`；答對訊息加 `✓ `、答錯訊息加 `✕ ` 文字圖示，不單靠顏色分辨。
+
+#### 3. 小數題數鎖定
+- 未改動 `games/decimal-percent/src/decimalPercentCore.mjs` 出題邏輯（`TOTAL_ROUNDS` 原已為 10，分布 4/3/3、滿分 190、rules 上限 220）。
+- 於 `games/decimal-percent/tests/decimalPercentCore.test.mjs` 新增鎖定測試：`TOTAL_ROUNDS === 10`、`TOPIC_DISTRIBUTION` 為 `{ decimalArithmetic: 4, percentConversion: 3, discount: 3 }`、`createRecord` 預設 `totalRounds === 10` 與滿分 `190`。
+
+#### 變更檔案清單
+- **新增**：`shared/dailyChallenge.mjs`、`shared/dailyChallenge.test.mjs`、`shared/keyboard.mjs`、`shared/keyboard.test.mjs`
+- **修改**：`package.json`、`sw.js`、`firestore.rules`、`tests/firestore/rules.emulator.mjs`、`shared/records/cloudRecords.mjs`、`shared/records/cloudRecords.test.mjs`、`games/fraction-runner/index.html`、`games/fraction-runner/styles.css`、`games/fraction-runner/src/app.mjs`、`games/fraction-runner/src/localRecords.mjs`、`games/integer-battle/index.html`、`games/integer-battle/styles.css`、`games/integer-battle/src/app.mjs`、`games/integer-battle/src/localRecords.mjs`、`games/geometry-grid/index.html`、`games/geometry-grid/styles.css`、`games/geometry-grid/src/app.mjs`、`games/geometry-grid/src/localRecords.mjs`、`games/decimal-percent/index.html`、`games/decimal-percent/styles.css`、`games/decimal-percent/src/app.mjs`、`games/decimal-percent/src/localRecords.mjs`、`games/decimal-percent/tests/decimalPercentCore.test.mjs`、`teacher/index.html`、`teacher/src/app.mjs`、`teacher/src/recordCsv.mjs`、`teacher/src/recordSummary.mjs`、`teacher/tests/recordCsv.test.mjs`、`handoff.md`
+
+#### 測試結果
+- 基準：`npm test` → 81 tests／81 pass／0 fail
+- 完成後：`npm test` → **93 tests／93 pass／0 fail／0 skipped／1959.72ms**（新增 12 項：`dailyChallenge` 7 項、`keyboard` 4 項、`decimalPercentCore` 鎖定測試 1 項；`package.json` 已納入 `shared/*.test.mjs`）
+- 語法檢查：修改／新增之 `.mjs` 檔案全數通過 `node --check`。
+
+#### 未測清單
+- **Firestore Emulator**：新增每日挑戰配對案例尚未實跑，維持待使用者本機執行。
+- **真實 Firestore 讀寫與教師頁端對端登入查詢／CSV 下載**：未測。
+- **螢幕閱讀器（NVDA/VoiceOver）與真機鍵盤／觸控實測**：未測。
+- **瀏覽器 1/12 進度回報**：無法重現（`TOTAL_ROUNDS` 與進度文字皆為 10），未宣稱修復。
+- **Firestore rules 部署**：尚未部署，合併前／發布前端前須由使用者本機執行部署。
+
+### 臭芋頭驗收（第 1 輪通過，0 退修）
+- diff 29 檔修改＋新增 dailyChallenge/keyboard 與測試，未改 ConversationRecord、出題核心邏輯未動。
+- 親跑 npm test **93/93**（基準 81/81，新增 12 項）。
+- 種子抽查：同日同遊戲 rng 序列一致、隔日不同；getTaipeiDateString(2027-01-01T16:30Z)=2027-01-02 正確。
+- 全 repo 相對 import 解析 0 壞連結；rules hasValidDailyFields 配對驗證、舊紀錄缺省相容。
+- 未測：Emulator、真實 Firestore、螢幕閱讀器、真機鍵盤。
+
+### Codex 結案確認（gpt-6.1-sol／medium，約 16 秒；未獨立讀檔，依驗收證據判定）
+- **有條件通過**：三項實作完成、93/93、首輪驗收無退修；每日挑戰待使用者先部署 rules 再發布前端、Emulator 案例已補未執行、真實 Firestore 與螢幕閱讀器/真機未驗，不得視為上線驗收完成。小數題數鎖定通過。
+- 狀態：計畫 4578e6a、實作 bdf1aa1、結案本 commit；開 PR 停下不合併不部署。

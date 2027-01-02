@@ -195,9 +195,10 @@ h2 {
 }
 
 .choice-button {
+  position: relative;
   min-height: 50px;
   min-width: 44px;
-  padding: 10px 14px;
+  padding: 10px 14px 10px 44px;
   border: 2px solid rgba(80, 98, 115, 0.24);
   border-radius: 8px;
   background: #fff;
@@ -208,10 +209,37 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.choice-button[data-key-index]::before {
+  content: attr(data-key-index);
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #edf2f7;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(47, 128, 237, 0.55);
+  outline-offset: 2px;
+}
+
 .choice-button:hover,
 .choice-button:focus-visible {
   border-color: var(--shape);
-  outline: none;
+  outline: 3px solid rgba(47, 128, 237, 0.55);
+  outline-offset: 2px;
 }
 
 .choice-button.correct {
@@ -311,7 +339,8 @@ h2 {
 .setting-card input:focus-visible,
 .setting-card select:focus-visible {
   border-color: var(--shape);
-  outline: none;
+  outline: 3px solid rgba(47, 128, 237, 0.55);
+  outline-offset: 2px;
 }
 
 .records-heading {

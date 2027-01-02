@@ -7,6 +7,7 @@ export const UTF8_BOM = "\ufeff";
 const SUMMARY_HEADERS = Object.freeze([
   "遊戲",
   "筆數",
+  "每日挑戰筆數",
   "平均正確率(%)",
   "正確率計算筆數",
   "平均分數",
@@ -16,6 +17,7 @@ const SUMMARY_HEADERS = Object.freeze([
 
 const DETAIL_COLUMNS = Object.freeze([
   ["遊戲", "gameLabel"],
+  ["挑戰模式", "challengeModeLabel"],
   ["班級代碼", "classCode"],
   ["座號", "seatNumber"],
   ["分數", "score"],
@@ -49,6 +51,7 @@ export function buildTeacherReportCsv(records = []) {
     ...summaries.map((item) => rowToCsv([
       item.gameLabel,
       item.count,
+      item.dailyCount ?? 0,
       formatMetricValue(item.avgAccuracy),
       item.accuracyCount,
       formatMetricValue(item.avgScore),

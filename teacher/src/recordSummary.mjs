@@ -52,6 +52,7 @@ export function summarizeByGame(records = []) {
         gameId,
         gameLabel: GAME_LABELS[gameId] ?? gameId,
         count: 0,
+        dailyCount: 0,
         scoreSum: 0,
         scoreCount: 0,
         accuracySum: 0,
@@ -62,6 +63,9 @@ export function summarizeByGame(records = []) {
 
     const bucket = buckets.get(gameId);
     bucket.count += 1;
+    if (record.challengeMode === "daily") {
+      bucket.dailyCount += 1;
+    }
 
     const score = toFiniteNumberOrNull(record.score);
     if (score !== null && score >= 0) {
@@ -89,6 +93,7 @@ export function summarizeByGame(records = []) {
       gameId: bucket.gameId,
       gameLabel: bucket.gameLabel,
       count: bucket.count,
+      dailyCount: bucket.dailyCount,
       scoreCount: bucket.scoreCount,
       avgScore: bucket.scoreCount > 0 ? Math.round(bucket.scoreSum / bucket.scoreCount) : null,
       accuracyCount: bucket.accuracyCount,

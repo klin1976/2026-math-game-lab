@@ -11,6 +11,7 @@ import {
   formatScaled,
   isCorrectOption,
 } from "../src/decimalPercentCore.mjs";
+import { createRecord } from "../src/localRecords.mjs";
 
 function makeSeededRng(seed = 123456789) {
   let state = seed >>> 0;
@@ -120,4 +121,29 @@ test("計分公式與理論最高分符合 10 題連勝 190 分", () => {
     total += calculateScoreGain(streak);
   }
   assert.equal(total, 190);
+});
+
+test("鎖定小數與百分率預設 totalRounds=10、4/3/3 分布與滿分 190 紀錄", () => {
+  assert.equal(TOTAL_ROUNDS, 10);
+  assert.deepEqual(TOPIC_DISTRIBUTION, {
+    decimalArithmetic: 4,
+    percentConversion: 3,
+    discount: 3,
+  });
+  const record = createRecord({
+    classCode: "701",
+    seatNumber: "12",
+    score: 190,
+    correct: 10,
+    answered: 10,
+    accuracy: 100,
+    topicCounts: { decimalArithmetic: 4, percentConversion: 3, discount: 3 },
+  });
+  assert.equal(record.totalRounds, 10);
+  assert.equal(record.score, 190);
+  assert.deepEqual(record.topicCounts, {
+    decimalArithmetic: 4,
+    percentConversion: 3,
+    discount: 3,
+  });
 });
