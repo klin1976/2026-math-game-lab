@@ -1,3 +1,4 @@
+import { extractDailyFields } from "../dailyChallenge.mjs";
 import { FirebaseNotConfiguredError, getAuthApi, getFirebaseServices, getFirestoreApi } from "../firebase/firebaseClient.mjs";
 import {
   escapeCsvCell,
@@ -44,6 +45,7 @@ export const OPERATION_LABELS = Object.freeze({
 
 const CSV_COLUMNS = Object.freeze([
   ["遊戲", "gameLabel"],
+  ["挑戰模式", "challengeModeLabel"],
   ["班級代碼", "classCode"],
   ["座號", "seatNumber"],
   ["分數", "score"],
@@ -68,6 +70,7 @@ export function buildGameResultPayload(record, serverTimestampValue = null) {
     finishedAtIso: normalized.finishedAtIso,
     createdAt: serverTimestampValue,
     source: "github-pages",
+    ...extractDailyFields(normalized),
     details: normalized.details,
   };
 }
@@ -180,9 +183,17 @@ export function formatRecordFields(record) {
     resultLabel = `${details.accuracy ?? 0}%`;
   }
 
+  const dailyFields = extractDailyFields(record);
+  const challengeModeLabel = dailyFields.challengeMode === "daily"
+    ? `每日（${dailyFields.dailyDate}）`
+    : "一般";
+
   return {
     gameId,
     gameLabel: GAME_LABELS[gameId] ?? gameId,
+    challengeMode: dailyFields.challengeMode ?? "normal",
+    dailyDate: dailyFields.dailyDate ?? "",
+    challengeModeLabel,
     classCode: record?.classCode ?? "",
     seatNumber: record?.seatNumber ?? "",
     score: record?.score ?? 0,
@@ -261,7 +272,7 @@ function normalizeRecord(record) {
   const details = normalizeDetails(gameId, record);
   if (!details) return null;
 
-  return { gameId, classCode, seatNumber, score, finishedAtIso, details };
+  return { gameId, classCode, seatNumber, score, finishedAtIso, ...extractDailyFields(record), details };
 }
 
 function normalizeGameId(value) {

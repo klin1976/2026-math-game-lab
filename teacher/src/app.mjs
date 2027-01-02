@@ -25,6 +25,7 @@ const elements = {
   signOutButton: document.querySelector("#signOutButton"),
   classCodeFilter: document.querySelector("#classCodeFilter"),
   gameFilter: document.querySelector("#gameFilter"),
+  challengeModeFilter: document.querySelector("#challengeModeFilter"),
   dateFromFilter: document.querySelector("#dateFromFilter"),
   dateToFilter: document.querySelector("#dateToFilter"),
   refreshButton: document.querySelector("#refreshButton"),
@@ -99,6 +100,13 @@ if (elements.exportReportButton) {
   elements.exportReportButton.addEventListener("click", exportClassReport);
 }
 if (elements.sortSelect) elements.sortSelect.addEventListener("change", renderRecords);
+if (elements.challengeModeFilter) {
+  elements.challengeModeFilter.addEventListener("change", () => {
+    const filtered = getFilteredRecords();
+    renderSummary(computeClassSummary(filtered));
+    renderRecords();
+  });
+}
 
 if (elements.copyFractionLink) {
   elements.copyFractionLink.addEventListener("click", () => copyGameLink("fraction-runner", "分數跑者"));
@@ -148,14 +156,15 @@ async function refreshRecords() {
 
   try {
     currentRecords = await listGameResults(readFilters());
-    const summary = computeClassSummary(currentRecords);
+    const filtered = getFilteredRecords();
+    const summary = computeClassSummary(filtered);
     renderSummary(summary);
     renderRecords();
-    if (summary.mayBeTruncated) {
+    if (currentRecords.length >= 500) {
       elements.status.textContent = `已載入 ${currentRecords.length} 筆（達單次查詢上限 500 筆，建議縮小日期或班級範圍）。`;
     } else {
-      elements.status.textContent = currentRecords.length
-        ? `已載入 ${currentRecords.length} 筆成績。`
+      elements.status.textContent = filtered.length
+        ? `已載入 ${filtered.length} 筆成績。`
         : "目前篩選條件下沒有成績。";
     }
   } catch (error) {
@@ -168,7 +177,18 @@ async function refreshRecords() {
   }
 }
 
-function renderSummary(summary = computeClassSummary(currentRecords)) {
+function getFilteredRecords() {
+  const challengeFilter = elements.challengeModeFilter?.value ?? "";
+  if (challengeFilter === "daily") {
+    return currentRecords.filter((record) => record.challengeMode === "daily");
+  }
+  if (challengeFilter === "normal") {
+    return currentRecords.filter((record) => record.challengeMode !== "daily");
+  }
+  return currentRecords;
+}
+
+function renderSummary(summary = computeClassSummary(getFilteredRecords())) {
   if (!elements.summaryCards) return;
   elements.summaryCards.hidden = summary.totalCount === 0;
   elements.summaryTotal.textContent = String(summary.totalCount);
@@ -185,14 +205,15 @@ function renderSummary(summary = computeClassSummary(currentRecords)) {
 
 function renderGameSummary() {
   if (!elements.weaknessSection || !elements.weaknessGrid) return;
-  const gameSummaries = summarizeByGame(currentRecords);
+  const filtered = getFilteredRecords();
+  const gameSummaries = summarizeByGame(filtered);
   elements.weaknessGrid.replaceChildren();
   elements.weaknessSection.hidden = gameSummaries.length === 0;
   if (elements.reportCountNote) {
-    elements.reportCountNote.textContent = `目前篩選共 ${currentRecords.length} 筆`;
+    elements.reportCountNote.textContent = `目前篩選共 ${filtered.length} 筆`;
   }
   if (elements.exportReportButton) {
-    elements.exportReportButton.disabled = currentRecords.length === 0 || !currentUser;
+    elements.exportReportButton.disabled = filtered.length === 0 || !currentUser;
   }
   if (gameSummaries.length === 0) return;
 
@@ -206,7 +227,7 @@ function renderGameSummary() {
 
     const meta = document.createElement("p");
     meta.className = "weakness-metrics";
-    meta.textContent = `筆數：${item.count}｜平均正確率：${formatMetricValue(item.avgAccuracy, "%")}（計算 ${item.accuracyCount} 筆）｜平均分數：${formatMetricValue(item.avgScore)}（計算 ${item.scoreCount} 筆）`;
+    meta.textContent = `筆數：${item.count}（每日 ${item.dailyCount ?? 0} 筆）｜平均正確率：${formatMetricValue(item.avgAccuracy, "%")}（計算 ${item.accuracyCount} 筆）｜平均分數：${formatMetricValue(item.avgScore)}（計算 ${item.scoreCount} 筆）`;
 
     const note = document.createElement("p");
     note.className = "weakness-limit";
@@ -220,7 +241,7 @@ function renderGameSummary() {
 
 function getSortedRecords() {
   const mode = elements.sortSelect?.value ?? "newest";
-  const copy = [...currentRecords];
+  const copy = [...getFilteredRecords()];
   if (mode === "seat") {
     copy.sort((a, b) => {
       const classDiff = String(a.classCode ?? "").localeCompare(String(b.classCode ?? ""), "zh-Hant");
@@ -233,14 +254,16 @@ function getSortedRecords() {
 
 function renderRecords() {
   elements.recordsBody.replaceChildren();
-  elements.exportButton.disabled = currentRecords.length === 0 || !currentUser;
+  const rows = getSortedRecords();
+  elements.exportButton.disabled = rows.length === 0 || !currentUser;
 
   const fragment = document.createDocumentFragment();
-  for (const record of getSortedRecords()) {
+  for (const record of rows) {
     const formatted = formatRecordFields(record);
     const row = document.createElement("tr");
     for (const value of [
       formatted.gameLabel,
+      formatted.challengeModeLabel,
       formatted.classCode,
       formatted.seatNumber,
       formatted.score,
@@ -287,6 +310,7 @@ function readFilters() {
 function setControlsDisabled(disabled) {
   elements.classCodeFilter.disabled = disabled;
   elements.gameFilter.disabled = disabled;
+  if (elements.challengeModeFilter) elements.challengeModeFilter.disabled = disabled;
   elements.dateFromFilter.disabled = disabled;
   elements.dateToFilter.disabled = disabled;
   elements.refreshButton.disabled = disabled;

@@ -1,9 +1,11 @@
 // 每次發版請務必 bump CACHE_NAME 版本號（例如 v2 -> v3），避免瀏覽器繼續使用舊快取。
-const CACHE_NAME = "math-game-lab-shell-v2";
+const CACHE_NAME = "math-game-lab-shell-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./shared/dailyChallenge.mjs",
+  "./shared/keyboard.mjs",
   "./shared/audio/soundManager.mjs",
   "./shared/pwa/updatePolicy.mjs",
   "./shared/pwa/updateClient.mjs",

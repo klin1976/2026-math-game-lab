@@ -1,3 +1,4 @@
+import { extractDailyFields, isValidDailyDate } from "../../../shared/dailyChallenge.mjs";
 import { createLocalRecordsStore } from "../../../shared/records/localRecordsStore.mjs";
 import {
   normalizeClassCode,
@@ -58,6 +59,7 @@ export function createRecord(input, now = new Date()) {
     correct,
     answered,
     accuracy: answered ? Math.round((correct / answered) * 100) : 0,
+    ...extractDailyFields(input),
     finishedAt: toIsoString(now),
     cloudStatus: normalizeCloudStatus(input?.cloudStatus),
     cloudId: normalizeOptionalText(input?.cloudId),
@@ -82,5 +84,7 @@ function isRecord(record) {
     && (record.accuracy === undefined || Number.isInteger(record.accuracy))
     && typeof record.finishedAt === "string"
     && (!record.cloudStatus || ["pending", "synced", "failed"].includes(record.cloudStatus))
-    && (!record.cloudId || typeof record.cloudId === "string");
+    && (!record.cloudId || typeof record.cloudId === "string")
+    && ((record.challengeMode === undefined && record.dailyDate === undefined)
+      || (record.challengeMode === "daily" && isValidDailyDate(record.dailyDate)));
 }

@@ -7,7 +7,9 @@ import {
   sanitizeTotalRounds,
 } from "./integerBattleCore.mjs";
 import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
+import { DAILY_SETTINGS, createDailyRng } from "../../../shared/dailyChallenge.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { createGameKeydownHandler } from "../../../shared/keyboard.mjs";
 import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
@@ -51,6 +53,7 @@ const elements = {
   roundCount: document.querySelector("#round-count"),
   roundCountValue: document.querySelector("#round-count-value"),
   newGame: document.querySelector("#new-game"),
+  dailyGame: document.querySelector("#daily-game"),
   pause: document.querySelector("#pause"),
   soundToggle: document.querySelector("#sound-toggle"),
   log: document.querySelector("#battle-log"),
@@ -70,6 +73,9 @@ let hasSavedRecord = false;
 let activeRoster = readRoster();
 let pendingTimeoutId = null;
 let wrongItems = [];
+let activeRng = Math.random;
+let activeChallengeMode = null;
+let activeDailyDate = null;
 
 const prefilledClass = readPrefilledClassCode();
 if (prefilledClass) {
@@ -94,8 +100,14 @@ elements.answerButtons.forEach((button) => {
 });
 
 elements.newGame.addEventListener("click", () => {
-  startNewGame();
+  startNewGame({ daily: false });
 });
+
+if (elements.dailyGame) {
+  elements.dailyGame.addEventListener("click", () => {
+    startNewGame({ daily: true });
+  });
+}
 
 elements.pause.addEventListener("click", () => {
   isPaused = !isPaused;
@@ -140,7 +152,7 @@ function answerQuestion(selectedAnswer, button) {
 
   button.classList.add(wasCorrect ? "correct" : "wrong");
   elements.feedback.classList.toggle("bad", !wasCorrect);
-  elements.feedback.textContent = wasCorrect ? "命中！" : `正確答案是 ${currentQuestion.answer}`;
+  elements.feedback.textContent = wasCorrect ? "✓ 命中！" : `✕ 正確答案是 ${currentQuestion.answer}`;
   if (!wasCorrect) {
     wrongItems.push({
       text: currentQuestion.text,
@@ -165,18 +177,37 @@ function answerQuestion(selectedAnswer, button) {
       return;
     }
 
-    currentQuestion = makeQuestion(state, Math.random, currentQuestion.text);
+    currentQuestion = makeQuestion(state, activeRng, currentQuestion.text);
     renderQuestion();
     updateAnswerAvailability();
   }, 520);
 }
 
-function startNewGame() {
+function startNewGame({ daily = false } = {}) {
   clearPendingTimeout();
   activeRoster = readRoster();
   if (activeRoster.classCode) saveLastClassCode(activeRoster.classCode);
-  state = createInitialState(readSettings());
-  currentQuestion = makeQuestion(state);
+  if (daily) {
+    const settings = DAILY_SETTINGS["integer-battle"];
+    const dailySession = createDailyRng({ gameId: "integer-battle" });
+    activeRng = dailySession.rng;
+    activeChallengeMode = "daily";
+    activeDailyDate = dailySession.dailyDate;
+    state = createInitialState({
+      level: settings.level,
+      operations: [...settings.operations],
+      totalRounds: settings.totalRounds,
+    });
+    elements.levelInputs.forEach((input) => { input.checked = input.value === settings.level; });
+    elements.operationInputs.forEach((input) => { input.checked = settings.operations.includes(input.value); });
+    elements.roundCount.value = String(settings.totalRounds);
+  } else {
+    activeRng = Math.random;
+    activeChallengeMode = null;
+    activeDailyDate = null;
+    state = createInitialState(readSettings());
+  }
+  currentQuestion = makeQuestion(state, activeRng);
   isPaused = false;
   setUpdatePromptSuppressed(false);
   hasSavedRecord = false;
@@ -187,7 +218,9 @@ function startNewGame() {
   elements.pause.title = "暫停";
   elements.pause.querySelector("span").textContent = "Ⅱ";
   elements.feedback.classList.remove("bad");
-  elements.feedback.textContent = "準備開始（支援鍵盤 1–4 選答）";
+  elements.feedback.textContent = daily
+    ? `每日挑戰開始（${activeDailyDate}）：普通難度、加減 10 題`
+    : "準備開始（支援鍵盤 1–4 選答）";
   elements.log.replaceChildren();
   elements.answerButtons.forEach((answerButton) => {
     answerButton.classList.remove("correct", "wrong");
@@ -231,7 +264,9 @@ function renderQuestion() {
   elements.question.textContent = currentQuestion.text;
   elements.combo.textContent = `連擊 x${state.streak}`;
   currentQuestion.choices.forEach((choice, index) => {
-    elements.answerButtons[index].textContent = choice;
+    const button = elements.answerButtons[index];
+    button.textContent = choice;
+    button.setAttribute("aria-label", `選項 ${index + 1}：${choice}`);
   });
 }
 
@@ -314,6 +349,7 @@ function saveGameRecord() {
     answered: state.answered,
     accuracy: getAccuracy(state),
     result: state.result,
+    ...(activeChallengeMode === "daily" ? { challengeMode: "daily", dailyDate: activeDailyDate } : {}),
   });
 
   if (!record) {
@@ -399,7 +435,8 @@ function renderRecords() {
     const finishedAt = document.createElement("time");
 
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
-    summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%${getCloudStatusText(record)}`;
+    const dailyText = record.challengeMode === "daily" && record.dailyDate ? `，每日挑戰（${record.dailyDate}）` : "";
+    summary.textContent = `${getLevelLabel(record.level)}，${getOperationsLabel(record.operations)}，${record.score} 分，正確率 ${record.accuracy}%${dailyText}${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
     finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
@@ -441,20 +478,18 @@ function getOperationsLabel(operations) {
     .join("、");
 }
 
-function handleKeydown(event) {
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
-    return;
-  }
-  if (isPaused || state.isOver) {
-    if (event.key === "Enter" && state.isOver) startNewGame();
-    return;
-  }
-  const idx = Number(event.key);
-  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
-    const button = elements.answerButtons[idx - 1];
+const handleKeydown = createGameKeydownHandler({
+  getState: () => ({
+    canAnswer: !isPaused && !state.isOver,
+    canStart: state.isOver,
+    canNext: false,
+  }),
+  onStart: () => startNewGame({ daily: false }),
+  onChoice: (index) => {
+    const button = elements.answerButtons[index];
     if (button && !button.disabled) button.click();
-  }
-}
+  },
+});
 
 sound.bindToggleButton(elements.soundToggle);
 initPwaUpdates("../../sw.js");

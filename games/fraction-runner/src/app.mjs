@@ -1,6 +1,8 @@
 import { generateQuestion, isCorrectAnswer } from "./fractionCore.mjs";
 import { getSharedSoundManager } from "../../../shared/audio/soundManager.mjs";
+import { DAILY_SETTINGS, createDailyRng } from "../../../shared/dailyChallenge.mjs";
 import { FirebaseNotConfiguredError } from "../../../shared/firebase/firebaseClient.mjs";
+import { createGameKeydownHandler } from "../../../shared/keyboard.mjs";
 import { initPwaUpdates, setUpdatePromptSuppressed } from "../../../shared/pwa/updateClient.mjs";
 import { uploadGameResult } from "../../../shared/records/cloudRecords.mjs";
 import {
@@ -32,6 +34,7 @@ const seatNumberInput = document.querySelector("#seatNumberInput");
 const modeSelect = document.querySelector("#modeSelect");
 const roundSecondsSelect = document.querySelector("#roundSecondsSelect");
 const startButton = document.querySelector("#startButton");
+const dailyButton = document.querySelector("#dailyButton");
 const resetButton = document.querySelector("#resetButton");
 const soundToggle = document.querySelector("#soundToggle");
 const sound = getSharedSoundManager();
@@ -64,6 +67,11 @@ let roundSaved = false;
 let wrongItems = [];
 let answeredCount = 0;
 let correctCount = 0;
+let activeMode = "mixed";
+let activeRoundSeconds = DEFAULT_ROUND_SECONDS;
+let activeRng = Math.random;
+let activeChallengeMode = null;
+let activeDailyDate = null;
 
 function clearPendingTimeout() {
   if (pendingTimeoutId) {
@@ -135,8 +143,10 @@ function endRound() {
 }
 
 function renderQuestion() {
-  currentQuestion = generateQuestion(modeSelect.value);
-  questionType.textContent = currentQuestion.typeLabel;
+  currentQuestion = generateQuestion(activeMode, activeRng);
+  questionType.textContent = activeChallengeMode === "daily"
+    ? `每日挑戰（${activeDailyDate}）｜${currentQuestion.typeLabel}`
+    : currentQuestion.typeLabel;
   questionText.textContent = currentQuestion.prompt;
   clearAnswers();
 
@@ -147,6 +157,7 @@ function renderQuestion() {
     button.textContent = option.label;
     button.dataset.value = option.value;
     button.dataset.keyIndex = String(index + 1);
+    button.setAttribute("aria-label", `選項 ${index + 1}：${option.label}`);
     button.addEventListener("click", () => handleAnswer(button));
     answersEl.append(button);
   });
@@ -173,7 +184,7 @@ function handleAnswer(button) {
     bestStreak = Math.max(bestStreak, streak);
     progress += 1;
     button.classList.add("correct");
-    setFeedback("答對了，往前衝！", currentQuestion.explanation);
+    setFeedback("✓ 答對了，往前衝！", currentQuestion.explanation);
     sound.playAnswer({ correct: true, streak });
   } else {
     streak = 0;
@@ -185,7 +196,7 @@ function handleAnswer(button) {
       answer: currentQuestion.answer,
       explanation: currentQuestion.explanation,
     });
-    setFeedback(`再想一次，正確答案是 ${currentQuestion.answer}。`, currentQuestion.explanation);
+    setFeedback(`✕ 再想一次，正確答案是 ${currentQuestion.answer}。`, currentQuestion.explanation);
     sound.playAnswer({ correct: false, streak: 0 });
   }
 
@@ -216,7 +227,12 @@ function resetGame() {
   wrongItems = [];
   answeredCount = 0;
   correctCount = 0;
-  timeLeft = getSelectedRoundSeconds();
+  activeMode = modeSelect.value;
+  activeRoundSeconds = getSelectedRoundSeconds();
+  activeRng = Math.random;
+  activeChallengeMode = null;
+  activeDailyDate = null;
+  timeLeft = activeRoundSeconds;
   currentQuestion = null;
   playing = false;
   setUpdatePromptSuppressed(false);
@@ -231,7 +247,7 @@ function resetGame() {
   updateStats();
 }
 
-function startGame() {
+function startGame({ daily = false } = {}) {
   const classCode = normalizeClassCode(classCodeInput.value);
   const seatNumber = normalizeSeatNumber(seatNumberInput.value);
 
@@ -245,6 +261,23 @@ function startGame() {
   seatNumberInput.value = seatNumber;
   saveLastClassCode(classCode);
   clearPendingTimeout();
+  if (daily) {
+    const settings = DAILY_SETTINGS["fraction-runner"];
+    const dailySession = createDailyRng({ gameId: "fraction-runner" });
+    activeMode = settings.mode;
+    activeRoundSeconds = settings.roundSeconds;
+    activeRng = dailySession.rng;
+    activeChallengeMode = "daily";
+    activeDailyDate = dailySession.dailyDate;
+    modeSelect.value = settings.mode;
+    roundSecondsSelect.value = String(settings.roundSeconds);
+  } else {
+    activeMode = modeSelect.value;
+    activeRoundSeconds = getSelectedRoundSeconds();
+    activeRng = Math.random;
+    activeChallengeMode = null;
+    activeDailyDate = null;
+  }
   score = 0;
   streak = 0;
   bestStreak = 0;
@@ -252,14 +285,16 @@ function startGame() {
   wrongItems = [];
   answeredCount = 0;
   correctCount = 0;
-  timeLeft = getSelectedRoundSeconds();
+  timeLeft = activeRoundSeconds;
   playing = true;
   setUpdatePromptSuppressed(true);
   roundSaved = false;
   if (reviewPanel) reviewPanel.hidden = true;
   updateRunnerMotion();
   setSettingsDisabled(true);
-  setFeedback("比賽開始，選出正確答案！");
+  setFeedback(
+    daily ? `每日挑戰開始（${activeDailyDate}），固定綜合練習 ${activeRoundSeconds} 秒！` : "比賽開始，選出正確答案！",
+  );
   updateStats();
   renderQuestion();
 
@@ -279,6 +314,7 @@ function updateRunnerMotion() {
 
 function setSettingsDisabled(disabled) {
   startButton.disabled = disabled;
+  if (dailyButton) dailyButton.disabled = disabled;
   classCodeInput.disabled = disabled;
   seatNumberInput.disabled = disabled;
   modeSelect.disabled = disabled;
@@ -296,12 +332,13 @@ function saveRoundRecord() {
   const record = createRecord({
     classCode: classCodeInput.value,
     seatNumber: seatNumberInput.value,
-    mode: modeSelect.value,
-    roundSeconds: getSelectedRoundSeconds(),
+    mode: activeMode,
+    roundSeconds: activeRoundSeconds,
     score,
     bestStreak,
     correct: correctCount,
     answered: answeredCount,
+    ...(activeChallengeMode === "daily" ? { challengeMode: "daily", dailyDate: activeDailyDate } : {}),
   });
 
   if (!record) return;
@@ -384,7 +421,8 @@ function renderRecords() {
 
     identity.textContent = `${record.classCode}｜${record.seatNumber} 號`;
     const accuracyText = record.answered > 0 ? `，答對 ${record.correct} / ${record.answered} 題，正確率 ${record.accuracy}%` : "";
-    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分${accuracyText}，最高連勝 ${record.bestStreak}${getCloudStatusText(record)}`;
+    const dailyText = record.challengeMode === "daily" && record.dailyDate ? `，每日挑戰（${record.dailyDate}）` : "";
+    summary.textContent = `${getModeLabel(record.mode)}，${record.roundSeconds} 秒，${record.score} 分${accuracyText}，最高連勝 ${record.bestStreak}${dailyText}${getCloudStatusText(record)}`;
     finishedAt.dateTime = record.finishedAt;
     finishedAt.textContent = formatDateTimeTw(record.finishedAt);
 
@@ -416,27 +454,22 @@ function getModeLabel(mode) {
   return [...modeSelect.options].find((option) => option.value === mode)?.textContent ?? mode;
 }
 
-function handleKeydown(event) {
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
-    if (event.key === "Enter" && !playing) {
-      startGame();
-    }
-    return;
-  }
-  if (event.key === "Enter" && !playing) {
-    startGame();
-    return;
-  }
-  if (!playing) return;
-  const idx = Number(event.key);
-  if (Number.isInteger(idx) && idx >= 1 && idx <= 4) {
-    const button = answersEl.querySelector(`button[data-key-index="${idx}"]`);
+const handleKeydown = createGameKeydownHandler({
+  getState: () => ({
+    canAnswer: playing && Boolean(currentQuestion),
+    canStart: !playing,
+    canNext: false,
+  }),
+  onStart: () => startGame({ daily: false }),
+  onChoice: (index) => {
+    const button = answersEl.querySelector(`button[data-key-index="${index + 1}"]`);
     if (button && !button.disabled) button.click();
-  }
-}
+  },
+});
 
 sound.bindToggleButton(soundToggle);
-startButton.addEventListener("click", startGame);
+startButton.addEventListener("click", () => startGame({ daily: false }));
+if (dailyButton) dailyButton.addEventListener("click", () => startGame({ daily: true }));
 resetButton.addEventListener("click", resetGame);
 roundSecondsSelect.addEventListener("change", () => {
   if (!playing) {

@@ -45,7 +45,7 @@
           </div>
 
           <div class="question-zone">
-            <div id="feedback" class="feedback">準備開始</div>
+            <div id="feedback" class="feedback" role="status" aria-live="polite">準備開始</div>
             <div id="question" class="question">0 + 0</div>
             <div id="combo" class="combo">連擊 x0</div>
           </div>
@@ -70,10 +70,10 @@
         </div>
 
         <section class="answer-grid" aria-label="答案選項">
-          <button class="answer-button" type="button" data-answer-index="0">0</button>
-          <button class="answer-button" type="button" data-answer-index="1">0</button>
-          <button class="answer-button" type="button" data-answer-index="2">0</button>
-          <button class="answer-button" type="button" data-answer-index="3">0</button>
+          <button class="answer-button" type="button" data-answer-index="0" data-key-index="1">0</button>
+          <button class="answer-button" type="button" data-answer-index="1" data-key-index="2">0</button>
+          <button class="answer-button" type="button" data-answer-index="2" data-key-index="3">0</button>
+          <button class="answer-button" type="button" data-answer-index="3" data-key-index="4">0</button>
         </section>
       </section>
 
@@ -126,6 +126,7 @@
           <button id="new-game" class="icon-button primary" type="button" aria-label="新遊戲" title="新遊戲">
             <span aria-hidden="true">↻</span>
           </button>
+          <button id="daily-game" class="secondary-button" type="button">每日挑戰</button>
           <button id="pause" class="icon-button" type="button" aria-label="暫停" title="暫停">
             <span aria-hidden="true">Ⅱ</span>
           </button>

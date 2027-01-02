@@ -103,6 +103,34 @@ test("相容舊格式 fraction-runner（缺少 correct/answered/accuracy）", as
   await assertSucceeds(setDoc(doc(db, "gameResults", "legacy-fraction"), legacy));
 });
 
+test("每日挑戰合法配對可寫入，配對缺失或格式錯誤遭拒絕", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const base = payload(results[3], 7);
+  await assertSucceeds(setDoc(doc(db, "gameResults", "daily-valid"), {
+    ...base,
+    challengeMode: "daily",
+    dailyDate: "2027-01-02",
+  }));
+  await assertFails(setDoc(doc(db, "gameResults", "daily-missing-date"), {
+    ...base,
+    challengeMode: "daily",
+  }));
+  await assertFails(setDoc(doc(db, "gameResults", "daily-missing-mode"), {
+    ...base,
+    dailyDate: "2027-01-02",
+  }));
+  await assertFails(setDoc(doc(db, "gameResults", "daily-bad-mode"), {
+    ...base,
+    challengeMode: "weekly",
+    dailyDate: "2027-01-02",
+  }));
+  await assertFails(setDoc(doc(db, "gameResults", "daily-bad-date"), {
+    ...base,
+    challengeMode: "daily",
+    dailyDate: "2027/01/02",
+  }));
+});
+
 test("未登入與已登入非教師皆無法讀取單筆或依班級查詢", async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "gameResults", "read-check"), payload(results[0], 3));

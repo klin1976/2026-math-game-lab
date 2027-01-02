@@ -60,6 +60,7 @@
           </select>
         </label>
         <button id="startButton" type="button">開始</button>
+        <button id="dailyButton" type="button" class="secondary">每日挑戰</button>
         <button id="resetButton" type="button">重來</button>
         <button id="soundToggle" type="button" aria-pressed="true">音效：開</button>
       </section>
@@ -83,7 +84,7 @@
 
       <section class="answers" id="answers" aria-label="答案選項"></section>
 
-      <section class="feedback-panel" aria-label="作答回饋">
+      <section class="feedback-panel" aria-label="作答回饋" aria-live="polite" role="status">
         <p id="feedback">選對答案，跑者就會往終點前進。（支援鍵盤 1–4 選答、Enter 開始）</p>
         <p id="explanation"></p>
       </section>
